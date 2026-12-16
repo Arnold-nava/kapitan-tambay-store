@@ -93,9 +93,6 @@ async function api(path) {
 
 // DISCORD AUTH
 
-
-// DISCORD AUTH
-
 function discordLogo() {
   return `
     <svg viewBox="0 0 24 24" aria-hidden="true">
@@ -143,13 +140,21 @@ function renderDiscordConnectionState() {
   const status = $("#discord-connect-status");
   const identity = getDiscordIdentity();
 
+  // CHECKOUT DISCORD CONNECTION
   if (button && status) {
     if (identity) {
       button.hidden = true;
-      button.insertAdjacentHTML(
-        "afterend",
-        `<div id="discord-connected-state">${discordConnectedMarkup()}</div>`
-      );
+
+      let connected = $("#discord-connected-state");
+
+      if (!connected) {
+        button.insertAdjacentHTML(
+          "afterend",
+          `<div id="discord-connected-state">${discordConnectedMarkup()}</div>`
+        );
+      } else {
+        connected.innerHTML = discordConnectedMarkup();
+      }
 
       status.textContent = "Your Discord account is connected.";
       status.classList.add("is-connected");
@@ -158,11 +163,37 @@ function renderDiscordConnectionState() {
 
       button.hidden = false;
       button.disabled = false;
-      button.innerHTML = `${discordLogo()} Connect Discord`;
+      button.innerHTML = `${discordLogo()} Sign in with Discord`;
 
       status.textContent =
         "Optional. Connect your Discord account before placing your order.";
+
       status.classList.remove("is-connected");
+    }
+  }
+
+  // NAVIGATION DISCORD CONNECTION
+  const navDiscordButton = $("#nav-discord-connect");
+  const navDiscordLabel = $("#nav-discord-label");
+  const navDisconnectButton = $("#nav-discord-disconnect");
+
+  if (navDiscordButton && navDiscordLabel) {
+    if (identity) {
+      navDiscordLabel.textContent = discordUsername();
+      navDiscordButton.classList.add("is-connected");
+      navDiscordButton.title = "Discord account connected";
+
+      if (navDisconnectButton) {
+        navDisconnectButton.hidden = false;
+      }
+    } else {
+      navDiscordLabel.textContent = "Connect Discord";
+      navDiscordButton.classList.remove("is-connected");
+      navDiscordButton.title = "Connect your Discord account";
+
+      if (navDisconnectButton) {
+        navDisconnectButton.hidden = true;
+      }
     }
   }
 
@@ -308,7 +339,6 @@ async function startDiscordSignIn(button, status) {
     button.innerHTML = `${discordLogo()} Continue with Discord`;
   }
 }
-
 
 // PAYMENT METHODS
 
@@ -1272,6 +1302,41 @@ async function loadStorefront() {
 }
 
 // EVENT LISTENERS
+
+// NAVIGATION MENU
+
+const navMenuToggle = $("#nav-menu-toggle");
+const siteNavigation = $("#site-navigation");
+
+navMenuToggle?.addEventListener("click", () => {
+  const isOpen = siteNavigation?.classList.toggle("is-open") || false;
+
+  navMenuToggle.setAttribute("aria-expanded", String(isOpen));
+  navMenuToggle.setAttribute(
+    "aria-label",
+    isOpen ? "Close navigation" : "Open navigation"
+  );
+});
+
+siteNavigation?.querySelectorAll("a").forEach(link => {
+  link.addEventListener("click", () => {
+    siteNavigation.classList.remove("is-open");
+    navMenuToggle?.setAttribute("aria-expanded", "false");
+    navMenuToggle?.setAttribute("aria-label", "Open navigation");
+  });
+});
+
+// NAVIGATION DISCORD BUTTON
+
+$("#nav-discord-connect")?.addEventListener("click", event => {
+  const button = event.currentTarget;
+
+  if (getDiscordIdentity()) return;
+
+  startDiscordSignIn(button, null);
+});
+
+// PRODUCT BUTTONS
 
 productGrid?.addEventListener("click", event => {
   const buyButton = event.target.closest(".buy-button");

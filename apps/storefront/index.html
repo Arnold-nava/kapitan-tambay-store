@@ -25,14 +25,57 @@
         <span class="brand-name">KAPITAN <b>TAMBAY</b></span>
       </a>
 
-      <nav class="desktop-nav" aria-label="Main navigation">
+      <button
+        class="nav-menu-toggle"
+        id="nav-menu-toggle"
+        type="button"
+        aria-label="Open navigation"
+        aria-expanded="false"
+        aria-controls="site-navigation"
+      >
+        <span></span>
+        <span></span>
+        <span></span>
+      </button>
+
+      <nav
+        class="desktop-nav"
+        id="site-navigation"
+        aria-label="Main navigation"
+      >
         <a href="#products">Skills</a>
         <a href="#samples">Samples</a>
         <a href="#how-it-works">How it works</a>
         <a href="#faq">FAQ</a>
-      </nav>
 
-      <a class="nav-cta" href="#products"> Explore skills <span>↗</span> </a>
+        <div class="nav-account">
+          <button
+            class="nav-discord-button"
+            id="nav-discord-connect"
+            type="button"
+          >
+            <span class="nav-discord-icon" aria-hidden="true">
+              <svg viewBox="0 0 24 24">
+                <path
+                  fill="currentColor"
+                  d="M19.7 5.3A18.7 18.7 0 0 0 15.1 4l-.6 1.2a17 17 0 0 0-5 0L8.9 4a18.7 18.7 0 0 0-4.6 1.3C1.4 9.5.6 13.6 1 17.7a18.8 18.8 0 0 0 5.7 2.9l1.2-2a12 12 0 0 1-1.9-.9l.5-.4a13.4 13.4 0 0 0 13 0l.5.4a12 12 0 0 1-1.9.9l1.2 2a18.8 18.8 0 0 0 5.7-2.9c.5-4.8-.8-8.8-3.3-12.4ZM8.5 15.2c-1 0-1.8-.9-1.8-2s.8-2 1.8-2 1.8.9 1.8 2-.8 2-1.8 2Zm7 0c-1 0-1.8-.9-1.8-2s.8-2 1.8-2 1.8.9 1.8 2-.8 2-1.8 2Z"
+                />
+              </svg>
+            </span>
+            <span id="nav-discord-label">Connect Discord</span>
+          </button>
+
+          <button
+            class="nav-disconnect-button"
+            id="nav-discord-disconnect"
+            type="button"
+            data-discord-disconnect
+            hidden
+          >
+            Disconnect
+          </button>
+        </div>
+      </nav>
     </header>
 
     <main>
