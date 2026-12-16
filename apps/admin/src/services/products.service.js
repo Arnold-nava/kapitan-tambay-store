@@ -1,7 +1,9 @@
+
 import { supabase } from "../config/supabase.js";
 
 const PRODUCT_BUCKET = "product-images";
 const SAMPLE_BUCKET = "product-samples";
+const PRODUCT_FILE_BUCKET = "product-files";
 
 export async function getProducts() {
   const { data, error } = await supabase
@@ -37,6 +39,20 @@ export async function uploadProductImage(file) {
   return uploadFile(PRODUCT_BUCKET, file);
 }
 
+export async function uploadProductDownload(file) {
+  if (!file) throw new Error("Please select a product file.");
+
+  if (!file.name.toLowerCase().endsWith(".zip")) {
+    throw new Error("Product downloads must be ZIP files.");
+  }
+
+  if (file.size > 100 * 1024 * 1024) {
+    throw new Error("The product file must be 100MB or smaller.");
+  }
+
+  return uploadFile(PRODUCT_FILE_BUCKET, file, "application/zip");
+}
+
 export async function getProductSamples(productId) {
   const { data, error } = await supabase
     .from("product_samples")
@@ -64,7 +80,11 @@ export async function saveProductSample(sample, id = null) {
 }
 
 export async function deleteProductSample(id) {
-  const { error } = await supabase.from("product_samples").delete().eq("id", id);
+  const { error } = await supabase
+    .from("product_samples")
+    .delete()
+    .eq("id", id);
+
   if (error) throw error;
 }
 
@@ -72,7 +92,7 @@ export async function uploadSampleFile(file) {
   return uploadFile(SAMPLE_BUCKET, file);
 }
 
-async function uploadFile(bucket, file) {
+async function uploadFile(bucket, file, contentType = file?.type || undefined) {
   if (!file) throw new Error("Please select a file.");
 
   const safeName = file.name
@@ -87,7 +107,7 @@ async function uploadFile(bucket, file) {
     .upload(path, file, {
       cacheControl: "3600",
       upsert: false,
-      contentType: file.type || undefined,
+      contentType,
     });
 
   if (error) throw error;

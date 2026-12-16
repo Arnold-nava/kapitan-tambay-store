@@ -9,6 +9,7 @@ import {
   saveProductSample,
   deleteProductSample,
   uploadSampleFile,
+  uploadProductDownload,
 } from "../services/products.service.js";
 
 const IMAGE_BUCKET = "product-images";
@@ -586,11 +587,49 @@ function openProductEditor(product = null) {
                 <input name="delivery_note" value="${value("delivery_note")}" placeholder="e.g. Delivered after payment verification">
               </label>
 
-              <label class="editor-field editor-span-3">
-                <span>Download storage path</span>
-                <input name="zip_storage_path" value="${value("zip_storage_path")}" placeholder="Path inside your private product files bucket">
-                <small>Keep your download files private. Do not paste a public download URL here.</small>
-              </label>
+              
+                <div class="editor-field editor-span-3">
+                <span>Product download file</span>
+
+                <label
+                    class="product-file-dropzone"
+                    id="product-file-dropzone"
+                    for="product-file-input"
+                >
+                    <input
+                    id="product-file-input"
+                    name="product_file"
+                    type="file"
+                    accept=".zip,application/zip,application/x-zip-compressed"
+                    >
+
+                    <span class="product-file-icon">↑</span>
+
+                    <strong>Drag your ZIP file here</strong>
+                    <small>Or click to browse your computer</small>
+
+                    <span class="product-file-name" id="product-file-name">
+                    ${product?.zip_storage_path
+                        ? escapeHTML(product.zip_storage_path)
+                        : "No product file selected"}
+                    </span>
+                </label>
+
+                <button
+                    type="button"
+                    class="product-file-remove"
+                    id="remove-product-file"
+                    ${product?.zip_storage_path ? "" : "hidden"}
+                >
+                    Remove product file
+                </button>
+
+                <small>
+                    ZIP files only. Maximum size: 100MB.
+                    Your file is uploaded to private Supabase Storage.
+                </small>
+                </div>
+
 
               <label class="editor-field editor-span-3">
                 <span>Discord role ID</span>
@@ -689,6 +728,66 @@ function openProductEditor(product = null) {
   });
 
   const form = root.querySelector("#product-editor-form");
+
+
+const fileInput = form.querySelector("#product-file-input");
+const dropzone = form.querySelector("#product-file-dropzone");
+const fileName = form.querySelector("#product-file-name");
+const removeFileButton = form.querySelector("#remove-product-file");
+
+let removeDownload = false;
+
+function selectDownloadFile(file) {
+  if (!file) return;
+
+  if (!file.name.toLowerCase().endsWith(".zip")) {
+    showNotice("Please select a ZIP file.", true);
+    return;
+  }
+
+  if (file.size > 100 * 1024 * 1024) {
+    showNotice("The file must be 100MB or smaller.", true);
+    return;
+  }
+
+  const transfer = new DataTransfer();
+  transfer.items.add(file);
+  fileInput.files = transfer.files;
+
+  fileName.textContent = file.name;
+  removeFileButton.hidden = false;
+  removeDownload = false;
+}
+
+fileInput.addEventListener("change", () => {
+  selectDownloadFile(fileInput.files[0]);
+});
+
+dropzone.addEventListener("dragover", (event) => {
+  event.preventDefault();
+  dropzone.classList.add("is-dragging");
+});
+
+dropzone.addEventListener("dragleave", () => {
+  dropzone.classList.remove("is-dragging");
+});
+
+dropzone.addEventListener("drop", (event) => {
+  event.preventDefault();
+  dropzone.classList.remove("is-dragging");
+
+  const file = event.dataTransfer.files[0];
+  selectDownloadFile(file);
+});
+
+removeFileButton.addEventListener("click", () => {
+  fileInput.value = "";
+  fileName.textContent = "No product file selected";
+  removeFileButton.hidden = true;
+  removeDownload = true;
+});
+
+
   const nameInput = form.elements.name;
   const slugInput = form.elements.slug;
   let slugTouched = Boolean(product?.slug);
@@ -763,6 +862,24 @@ function openProductEditor(product = null) {
         is_active: form.elements.is_active.checked,
         is_featured: form.elements.is_featured.checked,
       };
+
+
+let downloadPath = product?.zip_storage_path || null;
+
+if (removeDownload) {
+  downloadPath = null;
+}
+
+const downloadFile = data.get("product_file");
+
+if (downloadFile?.size) {
+  submitButton.textContent = "Uploading product file...";
+
+  downloadPath = await uploadProductDownload(downloadFile);
+}
+
+payload.zip_storage_path = downloadPath;
+
 
       const saved = await saveProduct(payload, product?.id || null);
 

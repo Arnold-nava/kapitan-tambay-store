@@ -2935,3 +2935,118 @@ button:disabled {
     flex-direction: column;
   }
 }
+
+
+/* PRODUCT FILE DRAG AND DROP */
+
+.product-file-dropzone {
+  position: relative;
+  min-height: 175px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 9px;
+  padding: 25px;
+  border: 1px dashed #40536d;
+  border-radius: 9px;
+  background: #091422;
+  color: #e2e8f0;
+  text-align: center;
+  cursor: pointer;
+  transition: .2s ease;
+}
+
+.product-file-dropzone:hover,
+.product-file-dropzone.is-dragging {
+  border-color: #60a5fa;
+  background: #12243a;
+}
+
+.product-file-dropzone input {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  opacity: 0;
+  pointer-events: none;
+}
+
+.product-file-icon {
+  width: 43px;
+  height: 43px;
+  display: grid;
+  place-items: center;
+  border-radius: 10px;
+  background: #1b3049;
+  color: #60a5fa;
+  font-size: 25px;
+}
+
+.product-file-dropzone strong {
+  font-size: 12px;
+}
+
+.product-file-dropzone small {
+  color: #91a0b5;
+  font-size: 10px;
+}
+
+.product-file-name {
+  max-width: 100%;
+  overflow-wrap: anywhere;
+  color: #86efac;
+  font-size: 10px;
+}
+
+.product-file-remove {
+  margin-top: 8px;
+  padding: 7px 11px;
+  border: 1px solid #69333b;
+  border-radius: 6px;
+  background: #351d25;
+  color: #fca5a5;
+  font-size: 10px;
+  cursor: pointer;
+}
+
+.product-file-remove[hidden] {
+  display: none;
+}
+
+/* Refresh button fix */
+.refresh-button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 9px;
+  min-height: 40px;
+  padding: 0 15px;
+  white-space: nowrap;
+}
+
+.refresh-button .button-icon {
+  width: 18px;
+  height: 18px;
+  display: inline-grid;
+  flex: 0 0 18px;
+  place-items: center;
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  color: currentColor;
+  font-size: 19px;
+  line-height: 1;
+  cursor: inherit;
+}
+
+.refresh-button:hover:not(:disabled) .button-icon {
+  border: 0;
+  background: transparent;
+  color: currentColor;
+}
+
+.refresh-button:disabled {
+  opacity: 0.6;
+  cursor: wait;
+}
