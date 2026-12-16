@@ -10,6 +10,7 @@ const SUPABASE_KEY = import.meta.env.VITE_SUPABASE_ANON_KEY;
 const productGrid = $("#product-grid");
 const sampleTrack = $("#sample-track");
 const checkoutDialog = $("#checkout-dialog");
+const checkoutForm = $("#checkout-form");
 const detailSection = $("#product-detail");
 const detailContent = $("#product-detail-content");
 
@@ -17,6 +18,11 @@ let products = [];
 let samples = [];
 let activeFilter = "all";
 let currentProduct = null;
+let selectedCheckoutProduct = null;
+
+// --------------------------------------------------
+// HELPERS
+// --------------------------------------------------
 
 function escapeHTML(value = "") {
   return String(value).replace(/[&<>"']/g, char => ({
@@ -64,7 +70,13 @@ async function api(path) {
   return response.json();
 }
 
+// --------------------------------------------------
+// PRODUCT CARDS
+// --------------------------------------------------
+
 function renderProducts() {
+  if (!productGrid) return;
+
   if (!products.length) {
     productGrid.innerHTML = `
       <div class="catalog-empty">
@@ -77,13 +89,14 @@ function renderProducts() {
 
   productGrid.innerHTML = products.map(product => {
     const image = publicFile("product-images", product.card_image_path);
+
     const features = Array.isArray(product.features)
       ? product.features.slice(0, 4)
       : [];
 
     const version = product.version_label
-  ? escapeHTML(product.version_label)
-  : "";
+      ? escapeHTML(product.version_label)
+      : "";
 
     return `
       <article class="product-card dynamic-product-card">
@@ -113,6 +126,7 @@ function renderProducts() {
             ${version ? `<span class="version-tag">${version}</span>` : ""}
             <span class="digital-tag"><i></i> DIGITAL DOWNLOAD</span>
           </div>
+
           <h3>${escapeHTML(product.name)}</h3>
 
           <p class="product-description">
@@ -151,29 +165,33 @@ function renderProducts() {
 
           <div class="card-actions">
             <button class="btn btn-primary buy-button"
-              data-product-id="${product.id}">
+              data-product-id="${escapeHTML(product.id)}">
               Buy now <span>↗</span>
             </button>
 
             <button class="btn btn-card-secondary detail-button"
-                data-product-slug="${escapeHTML(product.slug)}">
-                View details
-              </button>
+              data-product-slug="${escapeHTML(product.slug)}">
+              View details
+            </button>
 
-              ${
-                samples.some(sample => sample.product_id === product.id)
-                  ? `<button class="btn btn-card-secondary samples-button"
-                      data-product-slug="${escapeHTML(product.slug)}">
-                      Watch samples
-                    </button>`
-                  : ""
-              }
+            ${
+              samples.some(sample => sample.product_id === product.id)
+                ? `<button class="btn btn-card-secondary samples-button"
+                    data-product-slug="${escapeHTML(product.slug)}">
+                    Watch samples
+                  </button>`
+                : ""
+            }
           </div>
         </div>
       </article>
     `;
   }).join("");
 }
+
+// --------------------------------------------------
+// VIDEO SAMPLES
+// --------------------------------------------------
 
 function renderSampleCard(sample, product) {
   const video = sample.video_url ||
@@ -185,7 +203,7 @@ function renderSampleCard(sample, product) {
   );
 
   return `
-    <article class="sample-card" data-version="${sample.product_id}">
+    <article class="sample-card" data-version="${escapeHTML(sample.product_id)}">
       <div class="sample-frame">
         <video
           controls
@@ -215,8 +233,69 @@ function renderSampleCard(sample, product) {
   `;
 }
 
+function bindSampleVideos(root = document) {
+  $$(".sample-card video", root).forEach(video => {
+    const card = video.closest(".sample-card");
+    const fallback = $(".sample-fallback", card);
+
+    video.addEventListener("loadeddata", () => {
+      fallback?.classList.add("is-hidden");
+    });
+
+    video.addEventListener("error", () => {
+      fallback?.classList.remove("is-hidden");
+    });
+
+    video.addEventListener("play", () => {
+      $$(".sample-card video").forEach(other => {
+        if (other !== video) other.pause();
+      });
+    });
+
+    if (video.readyState >= 2) {
+      fallback?.classList.add("is-hidden");
+    }
+  });
+}
+
+function updateSampleCount() {
+  if (!sampleTrack) return;
+
+  const visible = $$(".sample-card", sampleTrack)
+    .filter(card => !card.hidden).length;
+
+  const count = $("#sample-count");
+
+  if (count) {
+    count.textContent = `${visible} sample ${visible === 1 ? "slot" : "slots"}`;
+  }
+}
+
+function applySampleFilter(filter) {
+  activeFilter = filter;
+
+  $$(".filter-tab").forEach(tab => {
+    const active = tab.dataset.sampleFilter === filter;
+    tab.classList.toggle("active", active);
+    tab.setAttribute("aria-pressed", String(active));
+  });
+
+  $$(".sample-card", sampleTrack).forEach(card => {
+    const show = filter === "all" || card.dataset.version === filter;
+    card.hidden = !show;
+
+    if (!show) $("video", card)?.pause();
+  });
+
+  sampleTrack.scrollTo({ left: 0, behavior: "smooth" });
+
+  updateSampleCount();
+}
+
 function renderSamples() {
   const filterTabs = $("#sample-filter-tabs");
+
+  if (!filterTabs || !sampleTrack) return;
 
   filterTabs.innerHTML = `
     <button class="filter-tab active"
@@ -225,7 +304,7 @@ function renderSamples() {
 
     ${products.map(product => `
       <button class="filter-tab"
-        data-sample-filter="${product.id}"
+        data-sample-filter="${escapeHTML(product.id)}"
         aria-pressed="false">
         ${escapeHTML(product.version_label || product.name)}
       </button>
@@ -255,62 +334,13 @@ function renderSamples() {
   applySampleFilter(activeFilter);
 }
 
-function bindSampleVideos(root = document) {
-  $$(".sample-card video", root).forEach(video => {
-    const card = video.closest(".sample-card");
-    const fallback = $(".sample-fallback", card);
-
-    video.addEventListener("loadeddata", () => {
-      fallback?.classList.add("is-hidden");
-    });
-
-    video.addEventListener("error", () => {
-      fallback?.classList.remove("is-hidden");
-    });
-
-    video.addEventListener("play", () => {
-      $$(".sample-card video").forEach(other => {
-        if (other !== video) other.pause();
-      });
-    });
-
-    if (video.readyState >= 2) {
-      fallback?.classList.add("is-hidden");
-    }
-  });
-}
-function updateSampleCount() {
-  const visible = $$(".sample-card", sampleTrack)
-    .filter(card => !card.hidden).length;
-
-  const count = $("#sample-count");
-
-  if (count) {
-    count.textContent = `${visible} sample ${visible === 1 ? "slot" : "slots"}`;
-  }
-}
-
-function applySampleFilter(filter) {
-  activeFilter = filter;
-
-  $$(".filter-tab").forEach(tab => {
-    const active = tab.dataset.sampleFilter === filter;
-    tab.classList.toggle("active", active);
-    tab.setAttribute("aria-pressed", String(active));
-  });
-
-  $$(".sample-card", sampleTrack).forEach(card => {
-    const show = filter === "all" || card.dataset.version === filter;
-    card.hidden = !show;
-
-    if (!show) $("video", card)?.pause();
-  });
-
-  sampleTrack.scrollTo({ left: 0, behavior: "smooth" });
-  updateSampleCount();
-}
+// --------------------------------------------------
+// PRODUCT DETAILS
+// --------------------------------------------------
 
 function renderProductDetails(product) {
+  if (!product || !detailContent || !detailSection) return;
+
   currentProduct = product;
 
   const image = publicFile("product-images", product.card_image_path);
@@ -331,9 +361,14 @@ function renderProductDetails(product) {
     ? product.supported_tools
     : [];
 
+  const productSamples = samples.filter(
+    sample => sample.product_id === product.id
+  );
+
   detailContent.innerHTML = `
     <div class="detail-layout">
       <div class="detail-main">
+
         <div class="detail-image">
           ${
             image
@@ -358,7 +393,7 @@ function renderProductDetails(product) {
           ${escapeHTML(product.full_description || product.description || product.short_description || "")}
         </p>
 
-                <section class="detail-samples" id="detail-samples">
+        <section class="detail-samples" id="detail-samples">
           <div class="detail-samples-heading">
             <div>
               <p class="eyebrow">PRODUCT PREVIEW</p>
@@ -381,9 +416,9 @@ function renderProductDetails(product) {
           <div class="sample-track detail-sample-track"
             id="detail-sample-track">
             ${
-              samples.filter(sample => sample.product_id === product.id)
-                .map(sample => renderSampleCard(sample, product))
-                .join("") ||
+              productSamples.map(sample =>
+                renderSampleCard(sample, product)
+              ).join("") ||
               `<p class="detail-no-samples">
                 Samples for this product are coming soon.
               </p>`
@@ -427,10 +462,12 @@ function renderProductDetails(product) {
             ${product.updated_label ? `<span>Updated ${escapeHTML(product.updated_label)}</span>` : ""}
           </div>
         ` : ""}
+
       </div>
 
       <aside class="detail-purchase">
         <span class="digital-tag"><i></i> DIGITAL PRODUCT</span>
+
         <h2>${escapeHTML(product.name)}</h2>
 
         <div class="detail-price">
@@ -459,7 +496,7 @@ function renderProductDetails(product) {
     </div>
   `;
 
-    const detailSampleTrack = $("#detail-sample-track");
+  const detailSampleTrack = $("#detail-sample-track");
 
   if (detailSampleTrack) {
     bindSampleVideos(detailContent);
@@ -482,7 +519,9 @@ function renderProductDetails(product) {
   detailSection.hidden = false;
 
   $$("main > section").forEach(section => {
-    if (section !== detailSection) section.hidden = true;
+    if (section !== detailSection) {
+      section.hidden = true;
+    }
   });
 
   window.scrollTo({ top: 0, behavior: "smooth" });
@@ -492,9 +531,11 @@ function renderProductDetails(product) {
 }
 
 function closeProductDetails() {
+  if (!detailSection) return;
+
   detailSection.hidden = true;
 
-  $$("#main > section, main > section").forEach(section => {
+  $$("main > section").forEach(section => {
     if (section !== detailSection) {
       section.hidden = false;
     }
@@ -511,27 +552,184 @@ function closeProductDetails() {
   $("#products")?.scrollIntoView({ behavior: "smooth" });
 }
 
+// --------------------------------------------------
+// CHECKOUT
+// --------------------------------------------------
+
+const paymentInstructions = {
+  gcash: `GCASH PAYMENT
+
+Account name: [GCASH ACCOUNT NAME]
+Mobile number: [GCASH NUMBER]
+
+Send the exact order amount to this account.
+Take a screenshot of your successful payment.`,
+
+  maya: `MAYA PAYMENT
+
+Account name: [MAYA ACCOUNT NAME]
+Mobile number: [MAYA NUMBER]
+
+Send the exact order amount to this account.
+Take a screenshot of your successful payment.`,
+
+  bank_transfer: `BANK TRANSFER
+
+Bank name: [BANK NAME]
+Account name: [BANK ACCOUNT NAME]
+Account number: [BANK ACCOUNT NUMBER]
+
+Transfer the exact order amount.
+Keep your transfer confirmation.`
+};
+
+function updatePaymentInstructions() {
+  const method = $("#payment-method")?.value;
+  const instructions = $("#payment-instructions");
+
+  if (!instructions) return;
+
+  instructions.textContent = paymentInstructions[method] ||
+    "Select a payment method to view payment instructions.";
+}
 
 function openCheckout(product) {
-  if (!product || !checkoutDialog) return;
+  if (!product || !checkoutDialog || !checkoutForm) return;
+
+  selectedCheckoutProduct = product;
+
+  checkoutForm.reset();
 
   $("#checkout-title").textContent = product.name;
-  $("#checkout-price").textContent =
-    money(product.discount_price ?? product.price, product.currency);
+
+  $("#checkout-price").textContent = money(
+    product.discount_price ?? product.price,
+    product.currency
+  );
 
   $("#checkout-description").textContent =
     product.short_description || product.description || "";
 
+  $("#checkout-status").hidden = true;
+  $("#checkout-status").textContent = "";
+
+  $("#checkout-submit").disabled = false;
+  $("#checkout-submit").textContent = "Submit order";
+
+  updatePaymentInstructions();
+
   checkoutDialog.showModal();
 }
 
-async function loadStorefront() {
-  if (!SUPABASE_URL || !SUPABASE_KEY) {
-    productGrid.innerHTML = `
-      <div class="catalog-error">
-        Store configuration is missing. Check your environment variables.
+$("#payment-method")?.addEventListener(
+  "change",
+  updatePaymentInstructions
+);
+
+checkoutForm?.addEventListener("submit", async event => {
+  event.preventDefault();
+
+  if (!selectedCheckoutProduct) return;
+
+  const submitButton = $("#checkout-submit");
+  const status = $("#checkout-status");
+
+  if (!checkoutForm.reportValidity()) return;
+
+  const formData = new FormData(checkoutForm);
+
+  formData.set("product_slug", selectedCheckoutProduct.slug);
+  formData.set("accepted_terms", String($("#accept-terms").checked));
+  formData.set("accepted_privacy", String($("#accept-privacy").checked));
+
+  submitButton.disabled = true;
+  submitButton.textContent = "Submitting order...";
+
+  status.hidden = false;
+  status.textContent = "Submitting your order. Please wait.";
+
+  try {
+    const response = await fetch(
+      `${SUPABASE_URL}/functions/v1/submit-order`,
+      {
+        method: "POST",
+        headers: {
+          apikey: SUPABASE_KEY,
+          Authorization: `Bearer ${SUPABASE_KEY}`
+        },
+        body: formData
+      }
+    );
+
+    const result = await response.json();
+
+    if (!response.ok || !result.success) {
+      throw new Error(
+        result.error || "Unable to submit your order."
+      );
+    }
+
+    checkoutForm.innerHTML = `
+      <div class="checkout-success">
+        <div class="dialog-product-icon">✓</div>
+
+        <p class="dialog-kicker">ORDER SUBMITTED</p>
+
+        <h2>Thank you!</h2>
+
+        <p>
+          Your order has been submitted successfully.
+          Your payment is waiting for manual verification.
+        </p>
+
+        <div class="checkout-reference">
+          <small>YOUR ORDER REFERENCE</small>
+          <strong>${escapeHTML(result.order_reference)}</strong>
+        </div>
+
+        <p class="checkout-footnote">
+          Keep your order reference. Your delivery will be processed
+          after your payment has been approved.
+        </p>
+
+        <button
+          class="btn btn-primary checkout-submit"
+          type="button"
+          id="finish-checkout"
+        >
+          Done
+        </button>
       </div>
     `;
+
+    $("#finish-checkout")?.addEventListener("click", () => {
+      checkoutDialog.close();
+    });
+
+  } catch (error) {
+    console.error("Checkout submission failed:", error);
+
+    status.textContent =
+      error.message || "Something went wrong. Please try again.";
+
+    submitButton.disabled = false;
+    submitButton.textContent = "Try again";
+  }
+});
+
+// --------------------------------------------------
+// LOAD STOREFRONT
+// --------------------------------------------------
+
+async function loadStorefront() {
+  if (!SUPABASE_URL || !SUPABASE_KEY) {
+    if (productGrid) {
+      productGrid.innerHTML = `
+        <div class="catalog-error">
+          Store configuration is missing. Check your environment variables.
+        </div>
+      `;
+    }
     return;
   }
 
@@ -542,6 +740,7 @@ async function loadStorefront() {
     ]);
 
     products = productRows;
+
     samples = sampleRows.filter(sample =>
       products.some(product => product.id === sample.product_id)
     );
@@ -550,13 +749,16 @@ async function loadStorefront() {
     renderSamples();
 
     const prices = products
-      .map(p => Number(p.discount_price ?? p.price))
+      .map(product => Number(product.discount_price ?? product.price))
       .filter(Number.isFinite);
 
     if (products.length && prices.length) {
       $("#stat-products").textContent = products.length;
-      $("#stat-starting-price").textContent =
-        money(Math.min(...prices), products[0].currency || "PHP");
+
+      $("#stat-starting-price").textContent = money(
+        Math.min(...prices),
+        products[0].currency || "PHP"
+      );
 
       $("#hero-database-stats").hidden = false;
     }
@@ -566,67 +768,93 @@ async function loadStorefront() {
       : null;
 
     if (slug) {
-      const product = products.find(p => p.slug === slug);
-      if (product) renderProductDetails(product);
+      const product = products.find(item => item.slug === slug);
+
+      if (product) {
+        renderProductDetails(product);
+      }
     }
+
   } catch (error) {
     console.error("Storefront loading failed:", error);
 
-    productGrid.innerHTML = `
-      <div class="catalog-error">
-        Unable to load products. Please refresh the page.
-      </div>
-    `;
+    if (productGrid) {
+      productGrid.innerHTML = `
+        <div class="catalog-error">
+          Unable to load products. Please refresh the page.
+        </div>
+      `;
+    }
   }
 }
 
-// Product card actions
-productGrid.addEventListener("click", event => {
+// --------------------------------------------------
+// PRODUCT CARD ACTIONS
+// --------------------------------------------------
+
+productGrid?.addEventListener("click", event => {
   const buyButton = event.target.closest(".buy-button");
   const detailButton = event.target.closest(".detail-button");
+  const samplesButton = event.target.closest(".samples-button");
 
   if (buyButton) {
-    const product = products.find(p => p.id === buyButton.dataset.productId);
+    const product = products.find(
+      item => String(item.id) === buyButton.dataset.productId
+    );
+
     if (product) openCheckout(product);
   }
 
   if (detailButton) {
     const product = products.find(
-      p => p.slug === detailButton.dataset.productSlug
+      item => item.slug === detailButton.dataset.productSlug
     );
 
     if (product) {
-      history.pushState(null, "", `#product/${encodeURIComponent(product.slug)}`);
+      history.pushState(
+        null,
+        "",
+        `#product/${encodeURIComponent(product.slug)}`
+      );
+
       renderProductDetails(product);
     }
   }
 
-  const samplesButton = event.target.closest(".samples-button");
-
-if (samplesButton) {
-  $("#samples")?.scrollIntoView({
-    behavior: "smooth",
-    block: "start"
-  });
-}
+  if (samplesButton) {
+    $("#samples")?.scrollIntoView({
+      behavior: "smooth",
+      block: "start"
+    });
+  }
 });
 
-// Sample filters
-$("#sample-filter-tabs").addEventListener("click", event => {
+// --------------------------------------------------
+// SAMPLE FILTERS
+// --------------------------------------------------
+
+$("#sample-filter-tabs")?.addEventListener("click", event => {
   const button = event.target.closest("[data-sample-filter]");
-  if (button) applySampleFilter(button.dataset.sampleFilter);
+
+  if (button) {
+    applySampleFilter(button.dataset.sampleFilter);
+  }
 });
-
-
 
 $$(".sample-button").forEach(button => {
   button.addEventListener("click", () => {
     applySampleFilter(button.dataset.filter);
-    $("#samples")?.scrollIntoView({ behavior: "smooth" });
+
+    $("#samples")?.scrollIntoView({
+      behavior: "smooth"
+    });
   });
 });
 
-// Sample carousel controls
+// --------------------------------------------------
+// SAMPLE CAROUSEL
+// --------------------------------------------------
+
 function scrollSamples(direction) {
   const first = $$(".sample-card", sampleTrack)
     .find(card => !card.hidden);
@@ -634,16 +862,25 @@ function scrollSamples(direction) {
   if (!first) return;
 
   const gap = 18;
+
   sampleTrack.scrollBy({
     left: direction * (first.getBoundingClientRect().width + gap),
     behavior: "smooth"
   });
 }
 
-$("#sample-prev")?.addEventListener("click", () => scrollSamples(-1));
-$("#sample-next")?.addEventListener("click", () => scrollSamples(1));
+$("#sample-prev")?.addEventListener("click", () => {
+  scrollSamples(-1);
+});
 
-// Detail page navigation
+$("#sample-next")?.addEventListener("click", () => {
+  scrollSamples(1);
+});
+
+// --------------------------------------------------
+// DETAIL NAVIGATION
+// --------------------------------------------------
+
 $("#detail-back")?.addEventListener("click", closeProductDetails);
 
 window.addEventListener("popstate", () => {
@@ -656,19 +893,30 @@ window.addEventListener("popstate", () => {
     return;
   }
 
-  const product = products.find(p => p.slug === slug);
-  if (product) renderProductDetails(product);
+  const product = products.find(item => item.slug === slug);
+
+  if (product) {
+    renderProductDetails(product);
+  }
 });
 
-// Checkout dialog
-$("#close-checkout")?.addEventListener("click", () => checkoutDialog?.close());
-$("#dialog-done")?.addEventListener("click", () => checkoutDialog?.close());
+// --------------------------------------------------
+// CHECKOUT DIALOG CONTROLS
+// --------------------------------------------------
+
+$("#close-checkout")?.addEventListener("click", () => {
+  checkoutDialog?.close();
+});
 
 checkoutDialog?.addEventListener("click", event => {
-  if (event.target === checkoutDialog) checkoutDialog.close();
+  if (event.target === checkoutDialog) {
+    checkoutDialog.close();
+  }
 });
 
-// Existing API health indicator
+// --------------------------------------------------
+// API HEALTH INDICATOR
+// --------------------------------------------------
 
 const apiBaseUrl = import.meta.env.VITE_API_BASE_URL;
 
@@ -686,9 +934,18 @@ if (apiBaseUrl) {
   delete document.documentElement.dataset.api;
 }
 
+// --------------------------------------------------
+// FOOTER YEAR
+// --------------------------------------------------
 
-// Footer year
 const year = $("#year");
-if (year) year.textContent = new Date().getFullYear();
+
+if (year) {
+  year.textContent = new Date().getFullYear();
+}
+
+// --------------------------------------------------
+// START
+// --------------------------------------------------
 
 loadStorefront();

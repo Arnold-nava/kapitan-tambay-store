@@ -2623,3 +2623,131 @@ h3 {
     flex-direction: column;
   }
 }
+
+
+/* REAL CHECKOUT FORM */
+
+.checkout-fields {
+  display: grid;
+  gap: 11px;
+  margin-top: 25px;
+  text-align: left;
+}
+
+.checkout-fields > label:not(.checkout-policy) {
+  margin-top: 7px;
+  color: #dce7f5;
+  font-size: 11px;
+  font-weight: 700;
+}
+
+.checkout-fields input:not([type="checkbox"]),
+.checkout-fields select {
+  width: 100%;
+  min-height: 45px;
+  padding: 11px 13px;
+  border: 1px solid var(--line-strong);
+  border-radius: 8px;
+  outline: none;
+  background: #0b1627;
+  color: #edf3fc;
+  font: inherit;
+  font-size: 12px;
+}
+
+.checkout-fields input:focus,
+.checkout-fields select:focus {
+  border-color: var(--orange);
+}
+
+.checkout-fields input[type="file"] {
+  padding: 10px;
+}
+
+.checkout-fields small {
+  color: var(--muted);
+  font-size: 10px;
+}
+
+.payment-instructions {
+  padding: 15px;
+  border: 1px solid var(--line);
+  border-radius: 9px;
+  background: #0b1627;
+  color: #cbd8e8;
+  font-size: 11px;
+  line-height: 1.9;
+  white-space: pre-line;
+}
+
+.checkout-policy {
+  display: flex;
+  align-items: flex-start;
+  gap: 9px;
+  color: #aab9cd;
+  font-size: 10px;
+  line-height: 1.7;
+}
+
+.checkout-policy input {
+  margin-top: 3px;
+  accent-color: var(--orange);
+}
+
+.checkout-policy a {
+  color: var(--orange-light);
+  text-decoration: underline;
+}
+
+.checkout-submit {
+  width: 100%;
+  margin-top: 10px;
+}
+
+.checkout-submit:disabled {
+  cursor: wait;
+  opacity: 0.6;
+}
+
+.checkout-status {
+  padding: 11px;
+  border: 1px solid rgba(249, 115, 22, 0.3);
+  border-radius: 8px;
+  background: rgba(249, 115, 22, 0.08);
+  color: #ffbd8c;
+  font-size: 11px;
+  line-height: 1.6;
+}
+
+.checkout-footnote {
+  color: var(--muted);
+  font-size: 10px;
+  line-height: 1.8;
+}
+
+.checkout-success {
+  display: grid;
+  gap: 16px;
+  text-align: center;
+}
+
+.checkout-reference {
+  display: grid;
+  gap: 9px;
+  padding: 18px;
+  border: 1px solid var(--line-strong);
+  border-radius: 10px;
+  background: #0b1627;
+}
+
+.checkout-reference small {
+  color: var(--muted);
+  font-size: 9px;
+  letter-spacing: 1.3px;
+}
+
+.checkout-reference strong {
+  color: var(--orange-light);
+  font-size: 17px;
+  overflow-wrap: anywhere;
+}
