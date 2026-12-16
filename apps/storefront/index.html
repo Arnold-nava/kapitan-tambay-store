@@ -144,149 +144,30 @@
             <p class="eyebrow">01 / THE COLLECTION</p>
             <h2>Choose your skill.</h2>
             <p class="section-intro">
-              Two versions. Different workflows. Choose the one that fits your
-              creative setup.
+              Explore our collection of AI skills and find the workflow that
+              fits your setup.
             </p>
           </div>
           <span class="heading-index">DIGITAL PRODUCTS / 001—002</span>
         </div>
 
-        <div class="product-grid">
-          <!-- V1 -->
-          <article class="product-card">
-            <div class="product-visual visual-v1">
-              <div class="visual-topline">
-                <span>KAPITAN TAMBAY</span>
-                <span class="visual-number">01 / V1</span>
-              </div>
-
-              <div class="visual-main">
-                <div class="product-art-frame">
-                  <div class="product-art-grid"></div>
-                  <div class="product-art-sun"></div>
-                  <div class="product-art-person">
-                    <span></span>
-                  </div>
-                  <div class="product-art-ground"></div>
-                  <span class="art-side-label">CLOUD<br />RENDER</span>
-                </div>
-              </div>
-
-              <div class="visual-bottomline">
-                <span>01 / CLOUD WORKFLOW</span>
-                <span>720 × 1280</span>
-              </div>
-            </div>
-
-            <div class="product-content">
-              <div class="product-meta">
-                <span class="version-tag">VERSION 01</span>
-                <span class="digital-tag"><i></i> DIGITAL DOWNLOAD</span>
-              </div>
-
-              <h3>Kapitan Stickman <span>V1</span></h3>
-
-              <p class="product-description">
-                A cloud-rendering workflow for creators who want to make
-                animated Shorts without needing a powerful GPU.
-              </p>
-
-              <div class="price-line">
-                <strong>₱500</strong>
-                <span>One-time payment</span>
-              </div>
-
-              <div class="feature-list">
-                <div><i>✓</i> Cloud rendering workflow</div>
-                <div><i>✓</i> No powerful GPU required</div>
-                <div><i>✓</i> 720 × 1280 output</div>
-                <div><i>✓</i> Downloadable skill ZIP</div>
-              </div>
-
-              <div class="card-actions">
-                <button class="btn btn-primary buy-button" data-product="v1">
-                  Buy now <span>↗</span>
-                </button>
-                <button
-                  class="btn btn-card-secondary sample-button"
-                  data-filter="v1"
-                >
-                  Watch samples
-                </button>
-              </div>
-            </div>
-          </article>
-
-          <!-- V2 -->
-          <article class="product-card product-card-v2">
-            <div class="product-visual visual-v2">
-              <div class="visual-topline">
-                <span>KAPITAN TAMBAY</span>
-                <span class="visual-number">02 / V2</span>
-              </div>
-
-              <div class="visual-main">
-                <div class="product-art-frame product-art-frame-v2">
-                  <div class="product-art-grid"></div>
-                  <div class="product-art-sun"></div>
-                  <div class="product-art-person">
-                    <span></span>
-                  </div>
-                  <div class="product-art-ground"></div>
-                  <span class="gpu-chip">GPU POWERED</span>
-                  <span class="art-side-label">FULL<br />HD</span>
-                </div>
-              </div>
-
-              <div class="visual-bottomline">
-                <span>02 / GPU WORKFLOW</span>
-                <span>FULL HD</span>
-              </div>
-            </div>
-
-            <div class="product-content">
-              <div class="product-meta">
-                <span class="version-tag version-tag-orange">VERSION 02</span>
-                <span class="digital-tag"><i></i> DIGITAL DOWNLOAD</span>
-              </div>
-
-              <h3>Kapitan Stickman <span>V2</span></h3>
-
-              <p class="product-description">
-                A GPU-powered workflow built for higher-resolution output,
-                cinematic effects, and more advanced animation.
-              </p>
-
-              <div class="price-line">
-                <strong>₱800</strong>
-                <span>One-time payment</span>
-              </div>
-
-              <div class="feature-list">
-                <div><i>✓</i> GPU-powered rendering</div>
-                <div><i>✓</i> Full HD output</div>
-                <div><i>✓</i> Cinematic effects</div>
-                <div><i>✓</i> Downloadable skill ZIP</div>
-              </div>
-
-              <div class="card-actions">
-                <button class="btn btn-primary buy-button" data-product="v2">
-                  Buy now <span>↗</span>
-                </button>
-                <button
-                  class="btn btn-card-secondary sample-button"
-                  data-filter="v2"
-                >
-                  Watch samples
-                </button>
-              </div>
-            </div>
-          </article>
+        <div class="product-grid" id="product-grid">
+          <div class="catalog-loading">Loading products...</div>
         </div>
 
         <p class="purchase-note">
           Secure your purchase through manual payment verification.
         </p>
+      </section>
+
+      <section class="product-detail-section" id="product-detail" hidden>
+        <div class="wrap">
+          <button class="detail-back-button" id="detail-back" type="button">
+            ← Back to skills
+          </button>
+
+          <div id="product-detail-content"></div>
+        </div>
       </section>
 
       <!-- SAMPLES -->
@@ -302,27 +183,13 @@
             </div>
 
             <div class="sample-controls">
-              <div class="filter-tabs">
+              <div class="filter-tabs" id="sample-filter-tabs">
                 <button
                   class="filter-tab active"
                   data-sample-filter="all"
                   aria-pressed="true"
                 >
                   All
-                </button>
-                <button
-                  class="filter-tab"
-                  data-sample-filter="v1"
-                  aria-pressed="false"
-                >
-                  V1
-                </button>
-                <button
-                  class="filter-tab"
-                  data-sample-filter="v2"
-                  aria-pressed="false"
-                >
-                  V2
                 </button>
               </div>
 
@@ -346,97 +213,7 @@
           </div>
 
           <div class="sample-track" id="sample-track">
-            <article class="sample-card" data-version="v1">
-              <div class="sample-frame">
-                <video
-                  controls
-                  playsinline
-                  preload="metadata"
-                  poster="/videos/sample-1.jpg"
-                >
-                  <source src="/videos/sample-1.mp4" type="video/mp4" />
-                </video>
-                <div class="sample-fallback">
-                  <span class="sample-play">▶</span>
-                  <b>Sample 01</b>
-                  <small>Add sample-1.mp4 to public/videos</small>
-                </div>
-                <span class="sample-version">V1 / CLOUD</span>
-              </div>
-              <div class="sample-caption">
-                <b>Animation Sample 01</b>
-                <span>Kapitan Stickman V1</span>
-              </div>
-            </article>
-
-            <article class="sample-card" data-version="v1">
-              <div class="sample-frame">
-                <video
-                  controls
-                  playsinline
-                  preload="metadata"
-                  poster="/videos/sample-2.jpg"
-                >
-                  <source src="/videos/sample-2.mp4" type="video/mp4" />
-                </video>
-                <div class="sample-fallback">
-                  <span class="sample-play">▶</span>
-                  <b>Sample 02</b>
-                  <small>Add sample-2.mp4 to public/videos</small>
-                </div>
-                <span class="sample-version">V1 / CLOUD</span>
-              </div>
-              <div class="sample-caption">
-                <b>Animation Sample 02</b>
-                <span>Kapitan Stickman V1</span>
-              </div>
-            </article>
-
-            <article class="sample-card" data-version="v2">
-              <div class="sample-frame">
-                <video
-                  controls
-                  playsinline
-                  preload="metadata"
-                  poster="/videos/sample-3.jpg"
-                >
-                  <source src="/videos/sample-3.mp4" type="video/mp4" />
-                </video>
-                <div class="sample-fallback">
-                  <span class="sample-play">▶</span>
-                  <b>Sample 03</b>
-                  <small>Add sample-3.mp4 to public/videos</small>
-                </div>
-                <span class="sample-version">V2 / GPU</span>
-              </div>
-              <div class="sample-caption">
-                <b>Animation Sample 03</b>
-                <span>Kapitan Stickman V2</span>
-              </div>
-            </article>
-
-            <article class="sample-card" data-version="v2">
-              <div class="sample-frame">
-                <video
-                  controls
-                  playsinline
-                  preload="metadata"
-                  poster="/videos/sample-4.jpg"
-                >
-                  <source src="/videos/sample-4.mp4" type="video/mp4" />
-                </video>
-                <div class="sample-fallback">
-                  <span class="sample-play">▶</span>
-                  <b>Sample 04</b>
-                  <small>Add sample-4.mp4 to public/videos</small>
-                </div>
-                <span class="sample-version">V2 / GPU</span>
-              </div>
-              <div class="sample-caption">
-                <b>Animation Sample 04</b>
-                <span>Kapitan Stickman V2</span>
-              </div>
-            </article>
+            <div class="catalog-loading">Loading samples...</div>
           </div>
 
           <div class="sample-bottom">
