@@ -1,0 +1,5 @@
+
+/* Discord is displayed only on the dedicated checkout page. */
+.purchase-discord {
+  display: none !important;
+}
