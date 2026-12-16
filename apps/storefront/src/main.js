@@ -13,23 +13,23 @@ const sampleTrack = $("#sample-track");
 const detailSection = $("#product-detail");
 const detailContent = $("#product-detail-content");
 
-const supabaseAuth = createClient(SUPABASE_URL, SUPABASE_KEY, {
-  auth: {
-    persistSession: true,
-    autoRefreshToken: true,
-    detectSessionInUrl: true,
-    flowType: "pkce"
-  }
-});
+const supabaseAuth = SUPABASE_URL && SUPABASE_KEY
+  ? createClient(SUPABASE_URL, SUPABASE_KEY, {
+      auth: {
+        persistSession: true,
+        autoRefreshToken: true,
+        detectSessionInUrl: true,
+        flowType: "pkce"
+      }
+    })
+  : null;
 
 let discordSession = null;
-
-function getDiscordIdentity(session = discordSession) {
-  return session?.user?.identities?.find(
-    identity => identity.provider === "discord"
-  ) || null;
-}
-
+let products = [];
+let samples = [];
+let activeFilter = "all";
+let currentProduct = null;
+let paymentMethods = [];
 
 function getDiscordIdentity(session = discordSession) {
   const user = session?.user;
@@ -40,10 +40,7 @@ function getDiscordIdentity(session = discordSession) {
     item => item.provider === "discord"
   );
 
-  if (
-    user.app_metadata?.provider === "discord" ||
-    identity
-  ) {
+  if (user.app_metadata?.provider === "discord" || identity) {
     return identity || {
       identity_data: user.user_metadata || {}
     };
@@ -51,69 +48,6 @@ function getDiscordIdentity(session = discordSession) {
 
   return null;
 }
-
-function renderDiscordConnectionState() {
-  const button = $("#discord-connect-button");
-  const status = $("#discord-connect-status");
-
-  if (!button || !status) return;
-
-  const identity = getDiscordIdentity();
-  const metadata = identity?.identity_data || {};
-
-  if (identity) {
-    const username =
-      metadata.username ||
-      metadata.user_name ||
-      metadata.full_name ||
-      metadata.name ||
-      "Discord account";
-
-    button.disabled = true;
-    button.innerHTML = `✓ Signed in as ${escapeHTML(username)}`;
-
-    status.textContent =
-      "Your Discord account is connected to this checkout.";
-
-    status.classList.add("is-connected");
-  } else {
-    button.disabled = false;
-    button.innerHTML = `
-      <svg viewBox="0 0 24 24" aria-hidden="true">
-        <path fill="currentColor"
-          d="M19.7 5.3A18.7 18.7 0 0 0 15.1 4l-.6 1.2a17 17 0 0 0-5 0L8.9 4a18.7 18.7 0 0 0-4.6 1.3C1.4 9.5.6 13.6 1 17.7a18.8 18.8 0 0 0 5.7 2.9l1.2-2a12 12 0 0 1-1.9-.9l.5-.4a13.4 13.4 0 0 0 13 0l.5.4a12 12 0 0 1-1.9.9l1.2 2a18.8 18.8 0 0 0 5.7-2.9c.5-4.8-.8-8.8-3.3-12.4ZM8.5 15.2c-1 0-1.8-.9-1.8-2s.8-2 1.8-2 1.8.9 1.8 2-.8 2-1.8 2Zm7 0c-1 0-1.8-.9-1.8-2s.8-2 1.8-2 1.8.9 1.8 2-.8 2-1.8 2Z"/>
-      </svg>
-      Sign in with Discord
-    `;
-
-    status.textContent =
-      "Optional. Sign in to connect your Discord for delivery.";
-
-    status.classList.remove("is-connected");
-  }
-}
-
-
-async function initializeDiscordAuth() {
-  const { data, error } = await supabaseAuth.auth.getSession();
-
-  if (error) {
-    console.error("Discord session error:", error);
-  }
-
-  discordSession = data?.session || null;
-
-  supabaseAuth.auth.onAuthStateChange((_event, session) => {
-    discordSession = session;
-    renderDiscordConnectionState();
-  });
-}
-
-let products = [];
-let samples = [];
-let activeFilter = "all";
-let currentProduct = null;
-let paymentMethods = [];
 
 function escapeHTML(value = "") {
   return String(value).replace(/[&<>"']/g, char => ({
@@ -158,33 +92,65 @@ async function api(path) {
   return response.json();
 }
 
-// PAYMENT METHODS
+// DISCORD AUTH
 
-function renderPaymentMethodOptions() {
-  const select = $("#payment-method");
-  if (!select) return;
+function renderDiscordConnectionState() {
+  const button = $("#discord-connect-button");
+  const status = $("#discord-connect-status");
 
-  const enabledMethods = paymentMethods
-    .filter(method => method.enabled === true)
-    .sort((a, b) => Number(a.display_order || 0) - Number(b.display_order || 0));
+  if (!button || !status) return;
 
-  select.innerHTML = `
-    <option value="">Choose payment method</option>
-    ${enabledMethods.map(method => `
-      <option value="${escapeHTML(method.id)}">
-        ${escapeHTML(method.name)}
-      </option>
-    `).join("")}
-  `;
+  const identity = getDiscordIdentity();
+  const metadata = identity?.identity_data || {};
 
-  if (!enabledMethods.length) {
-    select.innerHTML = `<option value="">No payment methods available</option>`;
+  if (identity) {
+    const username =
+      metadata.username ||
+      metadata.user_name ||
+      metadata.full_name ||
+      metadata.name ||
+      "Discord account";
+
+    button.disabled = true;
+    button.innerHTML = `✓ Signed in as ${escapeHTML(username)}`;
+
+    status.textContent =
+      "Your Discord account is connected to this checkout.";
+
+    status.classList.add("is-connected");
+  } else {
+    button.disabled = false;
+    button.innerHTML = `
+      <svg viewBox="0 0 24 24" aria-hidden="true">
+        <path fill="currentColor"
+          d="M19.7 5.3A18.7 18.7 0 0 0 15.1 4l-.6 1.2a17 17 0 0 0-5 0L8.9 4a18.7 18.7 0 0 0-4.6 1.3C1.4 9.5.6 13.6 1 17.7a18.8 18.8 0 0 0 5.7 2.9l1.2-2a12 12 0 0 1-1.9-.9l.5-.4a13.4 13.4 0 0 0 13 0l.5.4a12 12 0 0 1-1.9.9l1.2 2a18.8 18.8 0 0 0 5.7-2.9c.5-4.8-.8-8.8-3.3-12.4ZM8.5 15.2c-1 0-1.8-.9-1.8-2s.8-2 1.8-2 1.8.9 1.8 2-.8 2-1.8 2Zm7 0c-1 0-1.8-.9-1.8-2s.8-2 1.8-2 1.8.9 1.8 2-.8 2-1.8 2Z"/>
+      </svg>
+      Sign in with Discord
+    `;
+
+    status.textContent =
+      "Optional. Sign in to connect your Discord for delivery.";
+
+    status.classList.remove("is-connected");
   }
-
-  updatePaymentInstructions();
 }
 
-renderDiscordConnectionState();
+async function initializeDiscordAuth() {
+  if (!supabaseAuth) return;
+
+  const { data, error } = await supabaseAuth.auth.getSession();
+
+  if (error) {
+    console.error("Discord session error:", error);
+  }
+
+  discordSession = data?.session || null;
+
+  supabaseAuth.auth.onAuthStateChange((_event, session) => {
+    discordSession = session;
+    renderDiscordConnectionState();
+  });
+}
 
 $("#discord-connect-button")?.addEventListener("click", async () => {
   const button = $("#discord-connect-button");
@@ -195,7 +161,9 @@ $("#discord-connect-button")?.addEventListener("click", async () => {
   button.disabled = true;
   button.textContent = "Connecting...";
 
-  status.textContent = "Opening Discord authorization...";
+  if (status) {
+    status.textContent = "Opening Discord authorization...";
+  }
 
   const { error } = await supabaseAuth.auth.signInWithOAuth({
     provider: "discord",
@@ -208,11 +176,44 @@ $("#discord-connect-button")?.addEventListener("click", async () => {
   if (error) {
     console.error("Discord OAuth error:", error);
 
-    status.textContent = error.message || "Unable to connect Discord.";
+    if (status) {
+      status.textContent = error.message || "Unable to connect Discord.";
+    }
+
     button.disabled = false;
     button.textContent = "Connect Discord";
   }
 });
+
+// PAYMENT METHODS
+
+function renderPaymentMethodOptions() {
+  const select = $("#payment-method");
+  if (!select) return;
+
+  const enabledMethods = paymentMethods
+    .filter(method => method.enabled === true)
+    .sort((a, b) =>
+      Number(a.display_order || 0) - Number(b.display_order || 0)
+    );
+
+  select.innerHTML = `
+    <option value="">Choose payment method</option>
+    ${enabledMethods.map(method => `
+      <option value="${escapeHTML(method.id)}">
+        ${escapeHTML(method.name)}
+      </option>
+    `).join("")}
+  `;
+
+  if (!enabledMethods.length) {
+    select.innerHTML = `
+      <option value="">No payment methods available</option>
+    `;
+  }
+
+  updatePaymentInstructions();
+}
 
 function updatePaymentInstructions() {
   const selectedId = $("#payment-method")?.value;
@@ -221,7 +222,8 @@ function updatePaymentInstructions() {
   if (!instructions) return;
 
   const method = paymentMethods.find(item =>
-    item.id === selectedId && item.enabled === true
+    String(item.id) === String(selectedId) &&
+    item.enabled === true
   );
 
   if (!method) {
@@ -237,7 +239,6 @@ function updatePaymentInstructions() {
 
   instructions.innerHTML = `
     <div class="checkout-payment-details">
-
       ${qr ? `
         <div class="checkout-payment-qr">
           <img
@@ -267,7 +268,6 @@ function updatePaymentInstructions() {
           ${escapeHTML(method.instructions).replace(/\n/g, "<br>")}
         </p>
       ` : ""}
-
     </div>
   `;
 }
@@ -275,6 +275,8 @@ function updatePaymentInstructions() {
 // PRODUCTS
 
 function renderProducts() {
+  if (!productGrid) return;
+
   if (!products.length) {
     productGrid.innerHTML = `
       <div class="catalog-empty">
@@ -459,6 +461,8 @@ function bindSampleVideos(root = document) {
 }
 
 function updateSampleCount() {
+  if (!sampleTrack) return;
+
   const visible = $$(".sample-card", sampleTrack)
     .filter(card => !card.hidden).length;
 
@@ -479,6 +483,8 @@ function applySampleFilter(filter) {
     tab.setAttribute("aria-pressed", String(active));
   });
 
+  if (!sampleTrack) return;
+
   $$(".sample-card", sampleTrack).forEach(card => {
     const show = filter === "all" || card.dataset.version === filter;
     card.hidden = !show;
@@ -493,19 +499,23 @@ function applySampleFilter(filter) {
 function renderSamples() {
   const filterTabs = $("#sample-filter-tabs");
 
-  filterTabs.innerHTML = `
-    <button class="filter-tab active"
-      data-sample-filter="all"
-      aria-pressed="true">All</button>
+  if (filterTabs) {
+    filterTabs.innerHTML = `
+      <button class="filter-tab active"
+        data-sample-filter="all"
+        aria-pressed="true">All</button>
 
-    ${products.map(product => `
-      <button class="filter-tab"
-        data-sample-filter="${product.id}"
-        aria-pressed="false">
-        ${escapeHTML(product.version_label || product.name)}
-      </button>
-    `).join("")}
-  `;
+      ${products.map(product => `
+        <button class="filter-tab"
+          data-sample-filter="${product.id}"
+          aria-pressed="false">
+          ${escapeHTML(product.version_label || product.name)}
+        </button>
+      `).join("")}
+    `;
+  }
+
+  if (!sampleTrack) return;
 
   if (!samples.length) {
     sampleTrack.innerHTML = `
@@ -677,6 +687,8 @@ async function submitOrder(form) {
   const submitButton = $("#checkout-submit", form);
   const file = $("#payment-receipt", form)?.files?.[0];
 
+  if (!status || !submitButton) return;
+
   if (!file) {
     status.textContent = "Please upload your payment receipt.";
     return;
@@ -705,7 +717,7 @@ async function submitOrder(form) {
   }
 
   const selectedMethod = paymentMethods.find(method =>
-    method.id === $("#payment-method", form)?.value &&
+    String(method.id) === String($("#payment-method", form)?.value) &&
     method.enabled === true
   );
 
@@ -721,16 +733,19 @@ async function submitOrder(form) {
   try {
     const formData = new FormData(form);
 
+    const headers = {
+      apikey: SUPABASE_KEY
+    };
+
+    if (getDiscordIdentity() && discordSession?.access_token) {
+      headers.Authorization = `Bearer ${discordSession.access_token}`;
+    }
+
     const response = await fetch(
       `${SUPABASE_URL}/functions/v1/submit-order`,
       {
         method: "POST",
-        headers: {
-        apikey: SUPABASE_KEY,
-        ...(getDiscordIdentity()
-          ? { Authorization: `Bearer ${discordSession.access_token}` }
-          : {})
-      },
+        headers,
         body: formData
       }
     );
@@ -758,6 +773,8 @@ async function submitOrder(form) {
 // PRODUCT DETAILS
 
 function renderProductDetails(product) {
+  if (!detailSection || !detailContent) return;
+
   currentProduct = product;
 
   const image = publicFile("product-images", product.card_image_path);
@@ -914,7 +931,7 @@ function renderProductDetails(product) {
     detailSampleTrack?.scrollBy({ left: 220, behavior: "smooth" });
   });
 
-  // Load dynamic payment options for this checkout.
+  renderDiscordConnectionState();
   renderPaymentMethodOptions();
 
   $("#payment-method")?.addEventListener("change", updatePaymentInstructions);
@@ -945,9 +962,8 @@ function openProduct(product) {
   renderProductDetails(product);
 }
 
-
 function closeProductDetails() {
-  detailSection.hidden = true;
+  if (detailSection) detailSection.hidden = true;
 
   $$("main > section").forEach(section => {
     section.hidden = false;
@@ -967,6 +983,11 @@ function closeProductDetails() {
 // LOAD STORE
 
 async function loadStorefront() {
+  if (!productGrid) {
+    console.error("Storefront error: #product-grid was not found.");
+    return;
+  }
+
   if (!SUPABASE_URL || !SUPABASE_KEY) {
     productGrid.innerHTML = `
       <div class="catalog-error">
@@ -1001,14 +1022,20 @@ async function loadStorefront() {
       .filter(Number.isFinite);
 
     if (products.length && prices.length) {
-      $("#stat-products").textContent = products.length;
+      const productCount = $("#stat-products");
+      const startingPrice = $("#stat-starting-price");
+      const heroStats = $("#hero-database-stats");
 
-      $("#stat-starting-price").textContent = money(
-        Math.min(...prices),
-        products[0].currency || "PHP"
-      );
+      if (productCount) productCount.textContent = products.length;
 
-      $("#hero-database-stats").hidden = false;
+      if (startingPrice) {
+        startingPrice.textContent = money(
+          Math.min(...prices),
+          products[0].currency || "PHP"
+        );
+      }
+
+      if (heroStats) heroStats.hidden = false;
     }
 
     const slug = location.hash.startsWith("#product/")
@@ -1032,7 +1059,7 @@ async function loadStorefront() {
 
 // EVENT LISTENERS
 
-productGrid.addEventListener("click", event => {
+productGrid?.addEventListener("click", event => {
   const buyButton = event.target.closest(".buy-button");
   const detailButton = event.target.closest(".detail-button");
   const samplesButton = event.target.closest(".samples-button");
@@ -1065,6 +1092,8 @@ $$(".sample-button").forEach(button => {
 });
 
 function scrollSamples(direction) {
+  if (!sampleTrack) return;
+
   const first = $$(".sample-card", sampleTrack)
     .find(card => !card.hidden);
 
@@ -1087,7 +1116,7 @@ window.addEventListener("popstate", () => {
     : null;
 
   if (!slug) {
-    detailSection.hidden = true;
+    if (detailSection) detailSection.hidden = true;
     currentProduct = null;
 
     $$("main > section").forEach(section => {
@@ -1126,6 +1155,10 @@ const year = $("#year");
 if (year) {
   year.textContent = new Date().getFullYear();
 }
+
+// INITIALIZE
+
+renderDiscordConnectionState();
 
 initializeDiscordAuth()
   .catch(error => {
