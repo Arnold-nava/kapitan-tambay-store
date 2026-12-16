@@ -1,4 +1,3 @@
-
 export function renderSidebar(user) {
   const email = user?.email || "Admin";
   const initial = email.charAt(0).toUpperCase();
@@ -39,6 +38,12 @@ export function renderSidebar(user) {
           <span class="sidebar-link-indicator"></span>
         </button>
 
+        <button class="sidebar-link" type="button" data-page="payment-methods">
+          <span class="sidebar-icon">₱</span>
+          <span class="sidebar-link-text">Payment methods</span>
+          <span class="sidebar-link-indicator"></span>
+        </button>
+
         <p class="sidebar-section-label sidebar-section-spaced">SYSTEM</p>
 
         <div class="sidebar-system-card">
@@ -72,11 +77,11 @@ export function renderSidebar(user) {
 }
 
 function escapeHTML(value) {
-  return String(value).replace(/[&<>"']/g, (character) => ({
+  return String(value).replace(/[&<>"']/g, character => ({
     "&": "&amp;",
     "<": "&lt;",
     ">": "&gt;",
     '"': "&quot;",
-    "'": "&#039;",
+    "'": "&#039;"
   })[character]);
 }

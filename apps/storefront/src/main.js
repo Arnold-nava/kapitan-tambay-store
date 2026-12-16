@@ -9,8 +9,6 @@ const SUPABASE_KEY = import.meta.env.VITE_SUPABASE_ANON_KEY;
 
 const productGrid = $("#product-grid");
 const sampleTrack = $("#sample-track");
-const checkoutDialog = $("#checkout-dialog");
-const checkoutForm = $("#checkout-form");
 const detailSection = $("#product-detail");
 const detailContent = $("#product-detail-content");
 
@@ -18,11 +16,7 @@ let products = [];
 let samples = [];
 let activeFilter = "all";
 let currentProduct = null;
-let selectedCheckoutProduct = null;
-
-// --------------------------------------------------
-// HELPERS
-// --------------------------------------------------
+let paymentMethods = [];
 
 function escapeHTML(value = "") {
   return String(value).replace(/[&<>"']/g, char => ({
@@ -53,15 +47,12 @@ function money(price, currency = "PHP") {
 }
 
 async function api(path) {
-  const response = await fetch(
-    `${SUPABASE_URL}/rest/v1/${path}`,
-    {
-      headers: {
-        apikey: SUPABASE_KEY,
-        Authorization: `Bearer ${SUPABASE_KEY}`
-      }
+  const response = await fetch(`${SUPABASE_URL}/rest/v1/${path}`, {
+    headers: {
+      apikey: SUPABASE_KEY,
+      Authorization: `Bearer ${SUPABASE_KEY}`
     }
-  );
+  });
 
   if (!response.ok) {
     throw new Error(`Store request failed: ${response.status}`);
@@ -70,13 +61,93 @@ async function api(path) {
   return response.json();
 }
 
-// --------------------------------------------------
-// PRODUCT CARDS
-// --------------------------------------------------
+// PAYMENT METHODS
+
+function renderPaymentMethodOptions() {
+  const select = $("#payment-method");
+  if (!select) return;
+
+  const enabledMethods = paymentMethods
+    .filter(method => method.enabled === true)
+    .sort((a, b) => Number(a.display_order || 0) - Number(b.display_order || 0));
+
+  select.innerHTML = `
+    <option value="">Choose payment method</option>
+    ${enabledMethods.map(method => `
+      <option value="${escapeHTML(method.id)}">
+        ${escapeHTML(method.name)}
+      </option>
+    `).join("")}
+  `;
+
+  if (!enabledMethods.length) {
+    select.innerHTML = `<option value="">No payment methods available</option>`;
+  }
+
+  updatePaymentInstructions();
+}
+
+function updatePaymentInstructions() {
+  const selectedId = $("#payment-method")?.value;
+  const instructions = $("#payment-instructions");
+
+  if (!instructions) return;
+
+  const method = paymentMethods.find(item =>
+    item.id === selectedId && item.enabled === true
+  );
+
+  if (!method) {
+    instructions.innerHTML = `
+      <p>Select a payment method to view payment instructions.</p>
+    `;
+    return;
+  }
+
+  const qr = method.qr_path
+    ? publicFile("payment-method-qr", method.qr_path)
+    : "";
+
+  instructions.innerHTML = `
+    <div class="checkout-payment-details">
+
+      ${qr ? `
+        <div class="checkout-payment-qr">
+          <img
+            src="${escapeHTML(qr)}"
+            alt="${escapeHTML(method.name)} QR code">
+        </div>
+      ` : ""}
+
+      <h3>${escapeHTML(method.name)}</h3>
+
+      ${method.account_number ? `
+        <div class="checkout-account-detail">
+          <span>Account number</span>
+          <strong>${escapeHTML(method.account_number)}</strong>
+        </div>
+      ` : ""}
+
+      ${method.account_name ? `
+        <div class="checkout-account-detail">
+          <span>Account name</span>
+          <strong>${escapeHTML(method.account_name)}</strong>
+        </div>
+      ` : ""}
+
+      ${method.instructions ? `
+        <p class="checkout-method-instructions">
+          ${escapeHTML(method.instructions).replace(/\n/g, "<br>")}
+        </p>
+      ` : ""}
+
+    </div>
+  `;
+}
+
+// PRODUCTS
 
 function renderProducts() {
-  if (!productGrid) return;
-
   if (!products.length) {
     productGrid.innerHTML = `
       <div class="catalog-empty">
@@ -89,7 +160,6 @@ function renderProducts() {
 
   productGrid.innerHTML = products.map(product => {
     const image = publicFile("product-images", product.card_image_path);
-
     const features = Array.isArray(product.features)
       ? product.features.slice(0, 4)
       : [];
@@ -112,7 +182,9 @@ function renderProducts() {
                  </div>`
           }
 
-          ${version ? `<span class="dynamic-product-version">${version}</span>` : ""}
+          ${version
+            ? `<span class="dynamic-product-version">${version}</span>`
+            : ""}
 
           ${
             product.is_featured
@@ -145,7 +217,10 @@ function renderProducts() {
           }
 
           <div class="price-line">
-            <strong>${money(product.discount_price ?? product.price, product.currency)}</strong>
+            <strong>
+              ${money(product.discount_price ?? product.price, product.currency)}
+            </strong>
+
             ${
               product.discount_price != null
                 ? `<span class="old-price">${money(product.price, product.currency)}</span>`
@@ -165,7 +240,7 @@ function renderProducts() {
 
           <div class="card-actions">
             <button class="btn btn-primary buy-button"
-              data-product-id="${escapeHTML(product.id)}">
+              data-product-slug="${escapeHTML(product.slug)}">
               Buy now <span>↗</span>
             </button>
 
@@ -189,21 +264,16 @@ function renderProducts() {
   }).join("");
 }
 
-// --------------------------------------------------
-// VIDEO SAMPLES
-// --------------------------------------------------
+// SAMPLES
 
 function renderSampleCard(sample, product) {
   const video = sample.video_url ||
     publicFile("product-samples", sample.video_storage_path);
 
-  const thumbnail = publicFile(
-    "product-samples",
-    sample.thumbnail_path
-  );
+  const thumbnail = publicFile("product-samples", sample.thumbnail_path);
 
   return `
-    <article class="sample-card" data-version="${escapeHTML(sample.product_id)}">
+    <article class="sample-card" data-version="${sample.product_id}">
       <div class="sample-frame">
         <video
           controls
@@ -235,6 +305,9 @@ function renderSampleCard(sample, product) {
 
 function bindSampleVideos(root = document) {
   $$(".sample-card video", root).forEach(video => {
+    if (video.dataset.bound === "true") return;
+    video.dataset.bound = "true";
+
     const card = video.closest(".sample-card");
     const fallback = $(".sample-fallback", card);
 
@@ -259,15 +332,14 @@ function bindSampleVideos(root = document) {
 }
 
 function updateSampleCount() {
-  if (!sampleTrack) return;
-
   const visible = $$(".sample-card", sampleTrack)
     .filter(card => !card.hidden).length;
 
   const count = $("#sample-count");
 
   if (count) {
-    count.textContent = `${visible} sample ${visible === 1 ? "slot" : "slots"}`;
+    count.textContent =
+      `${visible} sample ${visible === 1 ? "slot" : "slots"}`;
   }
 }
 
@@ -288,14 +360,11 @@ function applySampleFilter(filter) {
   });
 
   sampleTrack.scrollTo({ left: 0, behavior: "smooth" });
-
   updateSampleCount();
 }
 
 function renderSamples() {
   const filterTabs = $("#sample-filter-tabs");
-
-  if (!filterTabs || !sampleTrack) return;
 
   filterTabs.innerHTML = `
     <button class="filter-tab active"
@@ -304,7 +373,7 @@ function renderSamples() {
 
     ${products.map(product => `
       <button class="filter-tab"
-        data-sample-filter="${escapeHTML(product.id)}"
+        data-sample-filter="${product.id}"
         aria-pressed="false">
         ${escapeHTML(product.version_label || product.name)}
       </button>
@@ -317,16 +386,12 @@ function renderSamples() {
         <p>Product samples will be added soon.</p>
       </div>
     `;
-
     updateSampleCount();
     return;
   }
 
   sampleTrack.innerHTML = samples.map(sample => {
-    const product = products.find(
-      item => item.id === sample.product_id
-    );
-
+    const product = products.find(item => item.id === sample.product_id);
     return renderSampleCard(sample, product);
   }).join("");
 
@@ -334,41 +399,233 @@ function renderSamples() {
   applySampleFilter(activeFilter);
 }
 
-// --------------------------------------------------
+// CHECKOUT
+
+function renderCheckout(product) {
+  return `
+    <div class="checkout-panel">
+      <p class="eyebrow">SECURE ORDER SUBMISSION</p>
+      <h3>Checkout</h3>
+
+      <p class="checkout-intro">
+        Complete the form below. Your payment will be reviewed manually.
+      </p>
+
+      <form id="product-checkout-form" class="checkout-fields">
+        <input type="hidden"
+          name="product_slug"
+          value="${escapeHTML(product.slug)}">
+
+        <label for="checkout-email">Email address</label>
+        <input
+          id="checkout-email"
+          type="email"
+          name="email"
+          placeholder="you@example.com"
+          autocomplete="email"
+          required>
+
+        <div class="discord-note">
+          <strong>Discord connection</strong>
+          <p>
+            Discord linking is optional and is not available in this checkout
+            yet. Your email remains the main delivery address.
+          </p>
+        </div>
+
+        <label for="payment-method">Payment method</label>
+        <select id="payment-method" name="payment_method" required>
+          <option value="">Loading payment methods...</option>
+        </select>
+
+        <div id="payment-instructions" class="payment-instructions">
+          Select a payment method to view payment instructions.
+        </div>
+
+        <label for="payment-reference">
+          Payment reference number <span>(optional)</span>
+        </label>
+        <input
+          id="payment-reference"
+          type="text"
+          name="payment_reference"
+          placeholder="Enter your reference number">
+
+        <label for="payment-receipt">Upload payment receipt</label>
+        <input
+          id="payment-receipt"
+          type="file"
+          name="receipt"
+          accept=".jpg,.jpeg,.png,.webp,.pdf"
+          required>
+
+        <small class="checkout-footnote">
+          JPG, PNG, WEBP, or PDF. Maximum file size: 5 MB.
+        </small>
+
+        <label class="checkout-policy">
+          <input type="checkbox" name="accepted_terms" value="true" required>
+          <span>
+            I agree to the
+            <a href="/policies/terms.html" target="_blank">Terms of Service</a>.
+          </span>
+        </label>
+
+        <label class="checkout-policy">
+          <input type="checkbox" name="accepted_privacy" value="true" required>
+          <span>
+            I have read and accept the
+            <a href="/policies/privacy.html" target="_blank">Privacy Policy</a>.
+          </span>
+        </label>
+
+        <p id="checkout-status" class="checkout-status" role="status"></p>
+
+        <button
+          class="btn btn-primary checkout-submit"
+          id="checkout-submit"
+          type="submit">
+          Submit order <span>↗</span>
+        </button>
+
+        <p class="checkout-footnote">
+          Uploading a receipt does not mean your payment is approved.
+          Your order stays pending until an admin verifies it.
+        </p>
+      </form>
+    </div>
+  `;
+}
+
+function showOrderSuccess(orderReference) {
+  const checkout = $(".checkout-panel", detailContent);
+  if (!checkout) return;
+
+  checkout.innerHTML = `
+    <div class="checkout-success">
+      <div class="checkout-success-icon">✓</div>
+
+      <p class="eyebrow">ORDER SUBMITTED</p>
+      <h3>Your order is in review.</h3>
+
+      <p>
+        We received your order details. Your payment has not been approved yet.
+      </p>
+
+      <div class="checkout-reference">
+        <span>YOUR ORDER REFERENCE</span>
+        <strong>${escapeHTML(orderReference)}</strong>
+        <button type="button" class="copy-reference">
+          Copy reference
+        </button>
+      </div>
+
+      <p class="checkout-footnote">
+        Keep this reference. You may need it when contacting support.
+        Digital delivery happens only after payment approval.
+      </p>
+    </div>
+  `;
+
+  $(".copy-reference", checkout)?.addEventListener("click", () => {
+    navigator.clipboard?.writeText(orderReference);
+  });
+}
+
+async function submitOrder(form) {
+  const status = $("#checkout-status", form);
+  const submitButton = $("#checkout-submit", form);
+  const file = $("#payment-receipt", form)?.files?.[0];
+
+  if (!file) {
+    status.textContent = "Please upload your payment receipt.";
+    return;
+  }
+
+  if (file.size > 5 * 1024 * 1024) {
+    status.textContent = "Your receipt must be 5 MB or smaller.";
+    return;
+  }
+
+  const allowedTypes = [
+    "image/jpeg",
+    "image/png",
+    "image/webp",
+    "application/pdf"
+  ];
+
+  if (!allowedTypes.includes(file.type)) {
+    status.textContent = "Please upload a JPG, PNG, WEBP, or PDF file.";
+    return;
+  }
+
+  if (!SUPABASE_URL || !SUPABASE_KEY) {
+    status.textContent = "Store configuration is missing.";
+    return;
+  }
+
+  const selectedMethod = paymentMethods.find(method =>
+    method.id === $("#payment-method", form)?.value &&
+    method.enabled === true
+  );
+
+  if (!selectedMethod) {
+    status.textContent = "Please choose an available payment method.";
+    return;
+  }
+
+  submitButton.disabled = true;
+  submitButton.textContent = "Submitting...";
+  status.textContent = "Submitting your order. Please wait.";
+
+  try {
+    const formData = new FormData(form);
+
+    const response = await fetch(
+      `${SUPABASE_URL}/functions/v1/submit-order`,
+      {
+        method: "POST",
+        headers: {
+          apikey: SUPABASE_KEY
+        },
+        body: formData
+      }
+    );
+
+    const result = await response.json().catch(() => ({}));
+
+    if (!response.ok || !result.success) {
+      throw new Error(
+        result.error || result.message || "Unable to submit your order."
+      );
+    }
+
+    showOrderSuccess(result.order_reference);
+  } catch (error) {
+    console.error("Order submission failed:", error);
+
+    status.textContent =
+      error.message || "Something went wrong. Please try again.";
+
+    submitButton.disabled = false;
+    submitButton.innerHTML = 'Submit order <span>↗</span>';
+  }
+}
+
 // PRODUCT DETAILS
-// --------------------------------------------------
 
 function renderProductDetails(product) {
-  if (!product || !detailContent || !detailSection) return;
-
   currentProduct = product;
 
   const image = publicFile("product-images", product.card_image_path);
-
-  const features = Array.isArray(product.features)
-    ? product.features
-    : [];
-
-  const requirements = Array.isArray(product.requirements)
-    ? product.requirements
-    : [];
-
-  const instructions = Array.isArray(product.instructions)
-    ? product.instructions
-    : [];
-
-  const tools = Array.isArray(product.supported_tools)
-    ? product.supported_tools
-    : [];
-
-  const productSamples = samples.filter(
-    sample => sample.product_id === product.id
-  );
+  const features = Array.isArray(product.features) ? product.features : [];
+  const requirements = Array.isArray(product.requirements) ? product.requirements : [];
+  const instructions = Array.isArray(product.instructions) ? product.instructions : [];
+  const tools = Array.isArray(product.supported_tools) ? product.supported_tools : [];
 
   detailContent.innerHTML = `
     <div class="detail-layout">
       <div class="detail-main">
-
         <div class="detail-image">
           ${
             image
@@ -390,7 +647,12 @@ function renderProductDetails(product) {
         <h1>${escapeHTML(product.name)}</h1>
 
         <p class="detail-description">
-          ${escapeHTML(product.full_description || product.description || product.short_description || "")}
+          ${escapeHTML(
+            product.full_description ||
+            product.description ||
+            product.short_description ||
+            ""
+          )}
         </p>
 
         <section class="detail-samples" id="detail-samples">
@@ -416,9 +678,9 @@ function renderProductDetails(product) {
           <div class="sample-track detail-sample-track"
             id="detail-sample-track">
             ${
-              productSamples.map(sample =>
-                renderSampleCard(sample, product)
-              ).join("") ||
+              samples.filter(sample => sample.product_id === product.id)
+                .map(sample => renderSampleCard(sample, product))
+                .join("") ||
               `<p class="detail-no-samples">
                 Samples for this product are coming soon.
               </p>`
@@ -436,9 +698,9 @@ function renderProductDetails(product) {
         ${features.length ? `
           <h2>What this skill includes</h2>
           <div class="detail-feature-list">
-            ${features.map(feature => `
-              <div><i>✓</i>${escapeHTML(feature)}</div>
-            `).join("")}
+            ${features.map(feature =>
+              `<div><i>✓</i>${escapeHTML(feature)}</div>`
+            ).join("")}
           </div>
         ` : ""}
 
@@ -459,10 +721,11 @@ function renderProductDetails(product) {
         ${product.latest_file_version ? `
           <div class="detail-update">
             <b>Latest file: ${escapeHTML(product.latest_file_version)}</b>
-            ${product.updated_label ? `<span>Updated ${escapeHTML(product.updated_label)}</span>` : ""}
+            ${product.updated_label
+              ? `<span>Updated ${escapeHTML(product.updated_label)}</span>`
+              : ""}
           </div>
         ` : ""}
-
       </div>
 
       <aside class="detail-purchase">
@@ -482,68 +745,73 @@ function renderProductDetails(product) {
 
         ${product.discount_label
           ? `<p class="detail-discount">${escapeHTML(product.discount_label)}</p>`
-          : ""
-        }
-
-        <button class="btn btn-primary detail-buy-button" type="button">
-          Buy now <span>↗</span>
-        </button>
+          : ""}
 
         <p class="detail-delivery">
-          ${escapeHTML(product.delivery_note || "Digital download delivered after payment verification.")}
+          ${escapeHTML(
+            product.delivery_note ||
+            "Digital download delivered after payment verification."
+          )}
         </p>
+
+        ${renderCheckout(product)}
       </aside>
     </div>
   `;
 
+  bindSampleVideos(detailContent);
+
   const detailSampleTrack = $("#detail-sample-track");
 
-  if (detailSampleTrack) {
-    bindSampleVideos(detailContent);
+  $("#detail-sample-prev")?.addEventListener("click", () => {
+    detailSampleTrack?.scrollBy({ left: -220, behavior: "smooth" });
+  });
 
-    $("#detail-sample-prev")?.addEventListener("click", () => {
-      detailSampleTrack.scrollBy({
-        left: -220,
-        behavior: "smooth"
-      });
-    });
+  $("#detail-sample-next")?.addEventListener("click", () => {
+    detailSampleTrack?.scrollBy({ left: 220, behavior: "smooth" });
+  });
 
-    $("#detail-sample-next")?.addEventListener("click", () => {
-      detailSampleTrack.scrollBy({
-        left: 220,
-        behavior: "smooth"
-      });
-    });
-  }
+  // Load dynamic payment options for this checkout.
+  renderPaymentMethodOptions();
+
+  $("#payment-method")?.addEventListener("change", updatePaymentInstructions);
+
+  $("#product-checkout-form")?.addEventListener("submit", event => {
+    event.preventDefault();
+    submitOrder(event.currentTarget);
+  });
 
   detailSection.hidden = false;
 
   $$("main > section").forEach(section => {
-    if (section !== detailSection) {
-      section.hidden = true;
-    }
+    if (section !== detailSection) section.hidden = true;
   });
 
   window.scrollTo({ top: 0, behavior: "smooth" });
+}
 
-  $(".detail-buy-button", detailContent)
-    ?.addEventListener("click", () => openCheckout(product));
+function openProduct(product) {
+  if (!product) return;
+
+  history.pushState(
+    null,
+    "",
+    `#product/${encodeURIComponent(product.slug)}`
+  );
+
+  renderProductDetails(product);
 }
 
 function closeProductDetails() {
-  if (!detailSection) return;
-
   detailSection.hidden = true;
 
   $$("main > section").forEach(section => {
-    if (section !== detailSection) {
-      section.hidden = false;
-    }
+    section.hidden = false;
   });
 
   currentProduct = null;
 
-  history.replaceState(
+  history.pushState(
     null,
     "",
     `${location.pathname}${location.search}#products`
@@ -552,191 +820,23 @@ function closeProductDetails() {
   $("#products")?.scrollIntoView({ behavior: "smooth" });
 }
 
-// --------------------------------------------------
-// CHECKOUT
-// --------------------------------------------------
-
-const paymentInstructions = {
-  gcash: `GCASH PAYMENT
-
-Account name: [GCASH ACCOUNT NAME]
-Mobile number: [GCASH NUMBER]
-
-Send the exact order amount to this account.
-Take a screenshot of your successful payment.`,
-
-  maya: `MAYA PAYMENT
-
-Account name: [MAYA ACCOUNT NAME]
-Mobile number: [MAYA NUMBER]
-
-Send the exact order amount to this account.
-Take a screenshot of your successful payment.`,
-
-  bank_transfer: `BANK TRANSFER
-
-Bank name: [BANK NAME]
-Account name: [BANK ACCOUNT NAME]
-Account number: [BANK ACCOUNT NUMBER]
-
-Transfer the exact order amount.
-Keep your transfer confirmation.`
-};
-
-function updatePaymentInstructions() {
-  const method = $("#payment-method")?.value;
-  const instructions = $("#payment-instructions");
-
-  if (!instructions) return;
-
-  instructions.textContent = paymentInstructions[method] ||
-    "Select a payment method to view payment instructions.";
-}
-
-function openCheckout(product) {
-  if (!product || !checkoutDialog || !checkoutForm) return;
-
-  selectedCheckoutProduct = product;
-
-  checkoutForm.reset();
-
-  $("#checkout-title").textContent = product.name;
-
-  $("#checkout-price").textContent = money(
-    product.discount_price ?? product.price,
-    product.currency
-  );
-
-  $("#checkout-description").textContent =
-    product.short_description || product.description || "";
-
-  $("#checkout-status").hidden = true;
-  $("#checkout-status").textContent = "";
-
-  $("#checkout-submit").disabled = false;
-  $("#checkout-submit").textContent = "Submit order";
-
-  updatePaymentInstructions();
-
-  checkoutDialog.showModal();
-}
-
-$("#payment-method")?.addEventListener(
-  "change",
-  updatePaymentInstructions
-);
-
-checkoutForm?.addEventListener("submit", async event => {
-  event.preventDefault();
-
-  if (!selectedCheckoutProduct) return;
-
-  const submitButton = $("#checkout-submit");
-  const status = $("#checkout-status");
-
-  if (!checkoutForm.reportValidity()) return;
-
-  const formData = new FormData(checkoutForm);
-
-  formData.set("product_slug", selectedCheckoutProduct.slug);
-  formData.set("accepted_terms", String($("#accept-terms").checked));
-  formData.set("accepted_privacy", String($("#accept-privacy").checked));
-
-  submitButton.disabled = true;
-  submitButton.textContent = "Submitting order...";
-
-  status.hidden = false;
-  status.textContent = "Submitting your order. Please wait.";
-
-  try {
-    const response = await fetch(
-      `${SUPABASE_URL}/functions/v1/submit-order`,
-      {
-        method: "POST",
-        headers: {
-          apikey: SUPABASE_KEY,
-          Authorization: `Bearer ${SUPABASE_KEY}`
-        },
-        body: formData
-      }
-    );
-
-    const result = await response.json();
-
-    if (!response.ok || !result.success) {
-      throw new Error(
-        result.error || "Unable to submit your order."
-      );
-    }
-
-    checkoutForm.innerHTML = `
-      <div class="checkout-success">
-        <div class="dialog-product-icon">✓</div>
-
-        <p class="dialog-kicker">ORDER SUBMITTED</p>
-
-        <h2>Thank you!</h2>
-
-        <p>
-          Your order has been submitted successfully.
-          Your payment is waiting for manual verification.
-        </p>
-
-        <div class="checkout-reference">
-          <small>YOUR ORDER REFERENCE</small>
-          <strong>${escapeHTML(result.order_reference)}</strong>
-        </div>
-
-        <p class="checkout-footnote">
-          Keep your order reference. Your delivery will be processed
-          after your payment has been approved.
-        </p>
-
-        <button
-          class="btn btn-primary checkout-submit"
-          type="button"
-          id="finish-checkout"
-        >
-          Done
-        </button>
-      </div>
-    `;
-
-    $("#finish-checkout")?.addEventListener("click", () => {
-      checkoutDialog.close();
-    });
-
-  } catch (error) {
-    console.error("Checkout submission failed:", error);
-
-    status.textContent =
-      error.message || "Something went wrong. Please try again.";
-
-    submitButton.disabled = false;
-    submitButton.textContent = "Try again";
-  }
-});
-
-// --------------------------------------------------
-// LOAD STOREFRONT
-// --------------------------------------------------
+// LOAD STORE
 
 async function loadStorefront() {
   if (!SUPABASE_URL || !SUPABASE_KEY) {
-    if (productGrid) {
-      productGrid.innerHTML = `
-        <div class="catalog-error">
-          Store configuration is missing. Check your environment variables.
-        </div>
-      `;
-    }
+    productGrid.innerHTML = `
+      <div class="catalog-error">
+        Store configuration is missing. Check your environment variables.
+      </div>
+    `;
     return;
   }
 
   try {
-    const [productRows, sampleRows] = await Promise.all([
+    const [productRows, sampleRows, settingsRows] = await Promise.all([
       api("products?select=*&is_active=eq.true&order=display_order.asc"),
-      api("product_samples?select=*&is_active=eq.true&order=display_order.asc")
+      api("product_samples?select=*&is_active=eq.true&order=display_order.asc"),
+      api("site_settings?select=value&key=eq.payment_methods")
     ]);
 
     products = productRows;
@@ -744,6 +844,10 @@ async function loadStorefront() {
     samples = sampleRows.filter(sample =>
       products.some(product => product.id === sample.product_id)
     );
+
+    paymentMethods = Array.isArray(settingsRows?.[0]?.value)
+      ? settingsRows[0].value
+      : [];
 
     renderProducts();
     renderSamples();
@@ -769,56 +873,31 @@ async function loadStorefront() {
 
     if (slug) {
       const product = products.find(item => item.slug === slug);
-
-      if (product) {
-        renderProductDetails(product);
-      }
+      if (product) renderProductDetails(product);
     }
-
   } catch (error) {
     console.error("Storefront loading failed:", error);
 
-    if (productGrid) {
-      productGrid.innerHTML = `
-        <div class="catalog-error">
-          Unable to load products. Please refresh the page.
-        </div>
-      `;
-    }
+    productGrid.innerHTML = `
+      <div class="catalog-error">
+        Unable to load products. Please refresh the page.
+      </div>
+    `;
   }
 }
 
-// --------------------------------------------------
-// PRODUCT CARD ACTIONS
-// --------------------------------------------------
+// EVENT LISTENERS
 
-productGrid?.addEventListener("click", event => {
+productGrid.addEventListener("click", event => {
   const buyButton = event.target.closest(".buy-button");
   const detailButton = event.target.closest(".detail-button");
   const samplesButton = event.target.closest(".samples-button");
 
-  if (buyButton) {
-    const product = products.find(
-      item => String(item.id) === buyButton.dataset.productId
-    );
+  if (buyButton || detailButton) {
+    const slug = (buyButton || detailButton).dataset.productSlug;
+    const product = products.find(item => item.slug === slug);
 
-    if (product) openCheckout(product);
-  }
-
-  if (detailButton) {
-    const product = products.find(
-      item => item.slug === detailButton.dataset.productSlug
-    );
-
-    if (product) {
-      history.pushState(
-        null,
-        "",
-        `#product/${encodeURIComponent(product.slug)}`
-      );
-
-      renderProductDetails(product);
-    }
+    if (product) openProduct(product);
   }
 
   if (samplesButton) {
@@ -829,31 +908,17 @@ productGrid?.addEventListener("click", event => {
   }
 });
 
-// --------------------------------------------------
-// SAMPLE FILTERS
-// --------------------------------------------------
-
 $("#sample-filter-tabs")?.addEventListener("click", event => {
   const button = event.target.closest("[data-sample-filter]");
-
-  if (button) {
-    applySampleFilter(button.dataset.sampleFilter);
-  }
+  if (button) applySampleFilter(button.dataset.sampleFilter);
 });
 
 $$(".sample-button").forEach(button => {
   button.addEventListener("click", () => {
     applySampleFilter(button.dataset.filter);
-
-    $("#samples")?.scrollIntoView({
-      behavior: "smooth"
-    });
+    $("#samples")?.scrollIntoView({ behavior: "smooth" });
   });
 });
-
-// --------------------------------------------------
-// SAMPLE CAROUSEL
-// --------------------------------------------------
 
 function scrollSamples(direction) {
   const first = $$(".sample-card", sampleTrack)
@@ -861,25 +926,14 @@ function scrollSamples(direction) {
 
   if (!first) return;
 
-  const gap = 18;
-
   sampleTrack.scrollBy({
-    left: direction * (first.getBoundingClientRect().width + gap),
+    left: direction * (first.getBoundingClientRect().width + 18),
     behavior: "smooth"
   });
 }
 
-$("#sample-prev")?.addEventListener("click", () => {
-  scrollSamples(-1);
-});
-
-$("#sample-next")?.addEventListener("click", () => {
-  scrollSamples(1);
-});
-
-// --------------------------------------------------
-// DETAIL NAVIGATION
-// --------------------------------------------------
+$("#sample-prev")?.addEventListener("click", () => scrollSamples(-1));
+$("#sample-next")?.addEventListener("click", () => scrollSamples(1));
 
 $("#detail-back")?.addEventListener("click", closeProductDetails);
 
@@ -889,34 +943,21 @@ window.addEventListener("popstate", () => {
     : null;
 
   if (!slug) {
-    closeProductDetails();
+    detailSection.hidden = true;
+    currentProduct = null;
+
+    $$("main > section").forEach(section => {
+      section.hidden = false;
+    });
+
     return;
   }
 
   const product = products.find(item => item.slug === slug);
-
-  if (product) {
-    renderProductDetails(product);
-  }
+  if (product) renderProductDetails(product);
 });
 
-// --------------------------------------------------
-// CHECKOUT DIALOG CONTROLS
-// --------------------------------------------------
-
-$("#close-checkout")?.addEventListener("click", () => {
-  checkoutDialog?.close();
-});
-
-checkoutDialog?.addEventListener("click", event => {
-  if (event.target === checkoutDialog) {
-    checkoutDialog.close();
-  }
-});
-
-// --------------------------------------------------
 // API HEALTH INDICATOR
-// --------------------------------------------------
 
 const apiBaseUrl = import.meta.env.VITE_API_BASE_URL;
 
@@ -934,18 +975,12 @@ if (apiBaseUrl) {
   delete document.documentElement.dataset.api;
 }
 
-// --------------------------------------------------
 // FOOTER YEAR
-// --------------------------------------------------
 
 const year = $("#year");
 
 if (year) {
   year.textContent = new Date().getFullYear();
 }
-
-// --------------------------------------------------
-// START
-// --------------------------------------------------
 
 loadStorefront();

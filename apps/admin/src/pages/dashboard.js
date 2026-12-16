@@ -5,6 +5,7 @@ import { renderSidebar } from "../components/sidebar.js";
 import { renderOrderTable } from "../components/order-table.js";
 import { renderReviewModal } from "../components/review-modal.js";
 import { renderProductsPage } from "./products.js";
+import { renderPaymentMethodsPage } from "./payment-methods.js";
 
 export async function renderDashboard(app, user) {
   app.innerHTML = `
@@ -152,6 +153,10 @@ export async function renderDashboard(app, user) {
           <section id="products-page" class="admin-page" hidden>
             <div id="products-page-content"></div>
           </section>
+          
+          <section id="payment-methods-page" class="admin-page" hidden>
+            <div id="payment-methods-page-content"></div>
+          </section>
         </div>
       </main>
     </div>
@@ -165,6 +170,7 @@ export async function renderDashboard(app, user) {
   const refreshButton = app.querySelector("#refresh-orders");
   const refreshOrdersPage = app.querySelector("#refresh-orders-page");
   const productsContainer = app.querySelector("#products-page-content");
+    const paymentMethodsContainer = app.querySelector("#payment-methods-page-content");
 
   let orders = [];
   let loading = false;
@@ -294,40 +300,54 @@ export async function renderDashboard(app, user) {
   refreshButton.addEventListener("click", loadOrders);
   refreshOrdersPage.addEventListener("click", loadOrders);
 
-  async function navigateTo(page) {
-    const validPages = ["overview", "orders", "products"];
-    if (!validPages.includes(page)) return;
+ async function navigateTo(page) {
+  const validPages = ["overview", "orders", "products", "payment-methods"];
+  if (!validPages.includes(page)) return;
 
-    app.querySelectorAll("[data-page]").forEach((button) => {
-      button.classList.toggle("active", button.dataset.page === page);
-    });
+  app.querySelectorAll("[data-page]").forEach(button => {
+    button.classList.toggle("active", button.dataset.page === page);
+  });
 
-    app.querySelectorAll(".admin-page").forEach((section) => {
-      section.hidden = section.id !== `${page}-page`;
-    });
+  app.querySelectorAll(".admin-page").forEach(section => {
+    section.hidden = section.id !== `${page}-page`;
+  });
 
-    const pageName = app.querySelector("#topbar-page-name");
-    if (pageName) {
-      pageName.textContent =
-        page.charAt(0).toUpperCase() + page.slice(1);
-    }
+  const pageName = app.querySelector("#topbar-page-name");
+  if (pageName) {
+    pageName.textContent = page === "payment-methods"
+      ? "Payment methods"
+      : page.charAt(0).toUpperCase() + page.slice(1);
+  }
 
-    if (page === "products" && !productsContainer.dataset.loaded) {
-      productsContainer.dataset.loaded = "true";
+  if (page === "products" && !productsContainer.dataset.loaded) {
+    productsContainer.dataset.loaded = "true";
 
-      try {
-        await renderProductsPage(productsContainer);
-      } catch (error) {
-        productsContainer.innerHTML = `
-          <div class="dashboard-error">
-            <strong>Products manager could not load.</strong>
-            <p>${escapeHTML(error.message || "Please try again.")}</p>
-          </div>
-        `;
-        delete productsContainer.dataset.loaded;
-      }
+    try {
+      await renderProductsPage(productsContainer);
+    } catch (error) {
+      productsContainer.innerHTML = `
+        <div class="dashboard-error">
+          <strong>Products manager could not load.</strong>
+          <p>${escapeHTML(error.message || "Please try again.")}</p>
+        </div>
+      `;
+      delete productsContainer.dataset.loaded;
     }
   }
+
+  if (page === "payment-methods") {
+    try {
+      await renderPaymentMethodsPage(paymentMethodsContainer);
+    } catch (error) {
+      paymentMethodsContainer.innerHTML = `
+        <div class="dashboard-error">
+          <strong>Payment methods manager could not load.</strong>
+          <p>${escapeHTML(error.message || "Please try again.")}</p>
+        </div>
+      `;
+    }
+  }
+}
 
   app.querySelectorAll("[data-page]").forEach((button) => {
     button.addEventListener("click", () => {
