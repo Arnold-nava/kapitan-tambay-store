@@ -2814,3 +2814,296 @@ p {
 .discord-auth-status.is-connected {
   color: #22c55e;
 }
+
+
+/* =========================================================
+   PRODUCT DETAILS — PURCHASE CARD
+   ========================================================= */
+
+.detail-layout {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 350px;
+  align-items: start;
+  gap: 48px;
+}
+
+.detail-main {
+  min-width: 0;
+}
+
+.detail-purchase {
+  position: sticky;
+  top: 100px;
+  min-width: 0;
+  padding: 24px;
+  border: 1px solid var(--line-strong);
+  border-radius: 16px;
+  background: linear-gradient(155deg, #17263b, #101a2a);
+  box-shadow: 0 20px 55px rgba(0, 0, 0, .2);
+}
+
+.detail-purchase h2 {
+  margin: 17px 0 12px;
+  color: #f4f7fc;
+  font-size: 21px;
+  line-height: 1.35;
+}
+
+.detail-price {
+  margin: 18px 0 2px;
+  color: #fff;
+  font-family: "Space Grotesk", sans-serif;
+  font-size: 36px;
+  font-weight: 700;
+  letter-spacing: -1px;
+}
+
+.detail-old-price {
+  margin: 0;
+  color: #8493a8;
+  font-size: 12px;
+  text-decoration: line-through;
+}
+
+.detail-discount {
+  display: inline-flex;
+  margin: 10px 0 0;
+  padding: 6px 9px;
+  border: 1px solid rgba(244, 119, 33, .25);
+  border-radius: 6px;
+  background: rgba(244, 119, 33, .1);
+  color: var(--orange-light);
+  font-size: 10px;
+  font-weight: 700;
+}
+
+.detail-buy-button {
+  display: flex;
+  width: 100%;
+  min-height: 49px;
+  align-items: center;
+  justify-content: center;
+  gap: 9px;
+  margin-top: 20px;
+  border: 0;
+  cursor: pointer;
+}
+
+.purchase-delivery-copy {
+  margin: 15px 0 18px;
+  color: #aab9cd;
+  font-size: 11px;
+  line-height: 1.8;
+}
+
+.purchase-discord {
+  display: grid;
+  gap: 10px;
+  padding: 14px;
+  border: 1px solid rgba(88, 101, 242, .28);
+  border-radius: 10px;
+  background: rgba(88, 101, 242, .08);
+}
+
+.purchase-discord p {
+  margin: 0;
+  color: #dce3ff;
+  font-size: 11px;
+  line-height: 1.6;
+}
+
+.purchase-discord p strong {
+  color: #fff;
+}
+
+.purchase-discord a {
+  display: flex;
+  min-height: 39px;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  padding: 8px 12px;
+  border-radius: 7px;
+  background: #5865f2;
+  color: #fff;
+  font-size: 11px;
+  font-weight: 700;
+  transition: background .2s, transform .2s;
+}
+
+.purchase-discord a:hover {
+  background: #4752c4;
+  transform: translateY(-1px);
+}
+
+.purchase-includes {
+  display: grid;
+  gap: 14px;
+  margin-top: 21px;
+  padding: 19px 0;
+  border-bottom: 1px solid var(--line);
+}
+
+.purchase-includes > div {
+  display: flex;
+  align-items: flex-start;
+  gap: 11px;
+}
+
+.purchase-includes-icon {
+  display: grid;
+  width: 25px;
+  height: 25px;
+  flex: 0 0 25px;
+  place-items: center;
+  border: 1px solid var(--line);
+  border-radius: 7px;
+  background: rgba(255,255,255,.035);
+  color: var(--orange-light);
+  font-size: 12px;
+}
+
+.purchase-includes p {
+  margin: 3px 0 0;
+  color: #c3cede;
+  font-size: 10px;
+  line-height: 1.7;
+}
+
+.purchase-support {
+  margin: 16px 0 0;
+  color: var(--muted);
+  font-size: 10px;
+  line-height: 1.7;
+}
+
+/* CHECKOUT OPENS AFTER BUY NOW */
+
+#purchase-checkout[hidden] {
+  display: none !important;
+}
+
+#purchase-checkout:not([hidden]) {
+  display: block;
+  margin-top: 25px;
+  padding-top: 22px;
+  border-top: 1px solid var(--line);
+}
+
+#purchase-checkout .checkout-panel {
+  margin-top: 0;
+  padding-top: 0;
+  border-top: 0;
+}
+
+/* DISCORD SIGN-IN INSIDE CHECKOUT */
+
+.discord-connect-card {
+  display: grid;
+  gap: 13px;
+  padding: 16px;
+  border: 1px solid rgba(88, 101, 242, .28);
+  border-radius: 12px;
+  background: rgba(88, 101, 242, .07);
+}
+
+.discord-connect-heading {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.discord-connect-icon {
+  display: grid;
+  width: 40px;
+  height: 40px;
+  flex: 0 0 40px;
+  place-items: center;
+  border-radius: 10px;
+  background: #5865f2;
+  color: #fff;
+  font-size: 20px;
+  font-weight: 800;
+}
+
+.discord-connect-heading strong {
+  display: block;
+  color: #f3f5ff;
+  font-size: 13px;
+}
+
+.discord-connect-heading small {
+  display: block;
+  margin-top: 4px;
+  color: var(--muted);
+  font-size: 10px;
+  line-height: 1.5;
+}
+
+.discord-connect-button {
+  display: flex;
+  width: 100%;
+  min-height: 44px;
+  align-items: center;
+  justify-content: center;
+  gap: 9px;
+  border: 0;
+  border-radius: 8px;
+  background: #5865f2;
+  color: #fff;
+  font: inherit;
+  font-size: 12px;
+  font-weight: 800;
+  cursor: pointer;
+  transition: background .2s, transform .2s;
+}
+
+.discord-connect-button svg {
+  width: 19px;
+  height: 19px;
+}
+
+.discord-connect-button:hover:not(:disabled) {
+  background: #4752c4;
+  transform: translateY(-1px);
+}
+
+.discord-connect-button:disabled {
+  cursor: default;
+  opacity: .8;
+}
+
+.discord-connect-status {
+  margin: 0;
+  color: var(--muted);
+  font-size: 10px;
+  line-height: 1.6;
+}
+
+.discord-connect-status.is-connected {
+  color: #69d9a1;
+}
+
+/* RESPONSIVE PURCHASE CARD */
+
+@media (max-width: 800px) {
+  .detail-layout {
+    grid-template-columns: 1fr;
+    gap: 30px;
+  }
+
+  .detail-purchase {
+    position: static;
+    width: 100%;
+  }
+}
+
+@media (max-width: 480px) {
+  .detail-purchase {
+    padding: 19px;
+  }
+
+  .detail-price {
+    font-size: 32px;
+  }
+}
