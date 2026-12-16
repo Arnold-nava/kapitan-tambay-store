@@ -1,5 +1,5 @@
 
-import "./storefront-flow.css";
+import "../../styles/storefront-flow.css";
 
 function restoreStorefront() {
   const detailSection = document.querySelector("#product-detail");

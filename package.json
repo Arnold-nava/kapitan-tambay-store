@@ -4,12 +4,17 @@
   "type": "module",
   "workspaces": [
     "apps/storefront",
+    "apps/admin",
     "apps/server"
   ],
   "scripts": {
-    "dev": "concurrently -k -n WEB,API -c cyan,green \"npm run dev --workspace @kapitan-tambay/storefront\" \"npm run dev --workspace @kapitan-tambay/server\"",
+    "dev": "concurrently -k -n WEB,ADMIN,API -c cyan,magenta,green \"npm run dev --workspace @kapitan-tambay/storefront\" \"npm run dev --workspace @kapitan-tambay/admin\" \"npm run dev --workspace @kapitan-tambay/server\"",
     "dev:web": "npm run dev --workspace @kapitan-tambay/storefront",
-    "dev:api": "npm run dev --workspace @kapitan-tambay/server"
+    "dev:admin": "npm run dev --workspace @kapitan-tambay/admin",
+    "dev:api": "npm run dev --workspace @kapitan-tambay/server",
+    "build": "npm run build --workspace @kapitan-tambay/storefront && npm run build --workspace @kapitan-tambay/admin",
+    "build:web": "npm run build --workspace @kapitan-tambay/storefront",
+    "build:admin": "npm run build --workspace @kapitan-tambay/admin"
   },
   "devDependencies": {
     "concurrently": "^9.1.2",

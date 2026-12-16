@@ -1,10 +1,8 @@
-
 const pathname = window.location.pathname.replace(/\/+$/, "") || "/";
 
 if (pathname === "/checkout") {
-  await import("./checkout.js");
+  await import("./features/checkout/checkout-page.js");
 } else {
-  await import("./storefront-flow.js");
-  await import("./main.js");
-  await import("./discord-navigation.js");
+  await import("./features/storefront/storefront-flow.js");
+  await import("./features/storefront/storefront-page.js");
 }

@@ -1,6 +1,6 @@
 
-import "./styles.css";
-import "./checkout.css";
+import "../../styles/storefront.css";
+import "../../styles/checkout.css";
 
 import { createClient } from "@supabase/supabase-js";
 

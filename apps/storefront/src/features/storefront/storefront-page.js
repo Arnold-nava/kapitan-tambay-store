@@ -1,5 +1,5 @@
 
-import "./styles.css";
+import "../../styles/storefront.css";
 import { createClient } from "@supabase/supabase-js";
 
 const $ = (selector, root = document) => root.querySelector(selector);
