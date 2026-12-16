@@ -140,7 +140,6 @@ function renderDiscordConnectionState() {
   const status = $("#discord-connect-status");
   const identity = getDiscordIdentity();
 
-  // CHECKOUT DISCORD CONNECTION
   if (button && status) {
     if (identity) {
       button.hidden = true;
@@ -172,7 +171,6 @@ function renderDiscordConnectionState() {
     }
   }
 
-  // NAVIGATION DISCORD CONNECTION
   const navDiscordButton = $("#nav-discord-connect");
   const navDiscordLabel = $("#nav-discord-label");
   const navDisconnectButton = $("#nav-discord-disconnect");
@@ -343,8 +341,10 @@ async function startDiscordSignIn(button, status) {
 // PAYMENT METHODS
 
 function renderPaymentMethodOptions() {
-  const select = $("#payment-method");
-  if (!select) return;
+  const container = $("#payment-method-options");
+  const hiddenInput = $("#payment-method");
+
+  if (!container || !hiddenInput) return;
 
   const enabledMethods = paymentMethods
     .filter(method => method.enabled === true)
@@ -352,27 +352,43 @@ function renderPaymentMethodOptions() {
       Number(a.display_order || 0) - Number(b.display_order || 0)
     );
 
-  select.innerHTML = `
-    <option value="">Choose payment method</option>
-    ${enabledMethods.map(method => `
-      <option value="${escapeHTML(method.id)}">
-        ${escapeHTML(method.name)}
-      </option>
-    `).join("")}
-  `;
+  const previousSelection = enabledMethods.some(method =>
+    String(method.id) === String(hiddenInput.value)
+  ) ? String(hiddenInput.value) : "";
+
+  hiddenInput.value = previousSelection;
 
   if (!enabledMethods.length) {
-    select.innerHTML = `
-      <option value="">No payment methods available</option>
+    container.innerHTML = `
+      <p class="payment-method-empty">
+        No payment methods are available right now.
+      </p>
     `;
+
+    updatePaymentInstructions();
+    return;
   }
+
+  container.innerHTML = enabledMethods.map(method => {
+    const selected = String(method.id) === previousSelection;
+
+    return `
+      <button
+        type="button"
+        class="filter-tab payment-method-button${selected ? " active" : ""}"
+        data-payment-method-id="${escapeHTML(method.id)}"
+        aria-pressed="${String(selected)}">
+        ${escapeHTML(method.name)}
+      </button>
+    `;
+  }).join("");
 
   updatePaymentInstructions();
 }
 
-function updatePaymentInstructions() {
-  const selectedId = $("#payment-method")?.value;
+function updatePaymentInstructions(selectedId = $("#payment-method")?.value) {
   const instructions = $("#payment-instructions");
+  const hiddenInput = $("#payment-method");
 
   if (!instructions) return;
 
@@ -382,10 +398,16 @@ function updatePaymentInstructions() {
   );
 
   if (!method) {
+    if (hiddenInput) hiddenInput.value = "";
+
     instructions.innerHTML = `
-      <p>Select a payment method to view payment instructions.</p>
+      <p>Select a payment method to view its QR code and payment details.</p>
     `;
     return;
+  }
+
+  if (hiddenInput) {
+    hiddenInput.value = String(method.id);
   }
 
   const qr = method.qr_path
@@ -632,7 +654,7 @@ function updateSampleCount() {
 function applySampleFilter(filter) {
   activeFilter = filter;
 
-  $$(".filter-tab").forEach(tab => {
+  $$("#sample-filter-tabs .filter-tab").forEach(tab => {
     const active = tab.dataset.sampleFilter === filter;
     tab.classList.toggle("active", active);
     tab.setAttribute("aria-pressed", String(active));
@@ -738,13 +760,25 @@ function renderCheckout(product) {
           </p>
         </div>
 
-        <label for="payment-method">Payment method</label>
-        <select id="payment-method" name="payment_method" required>
-          <option value="">Loading payment methods...</option>
-        </select>
+        <label>Choose payment method</label>
+
+        <input
+          type="hidden"
+          id="payment-method"
+          name="payment_method"
+          value=""
+          required>
+
+        <div
+          id="payment-method-options"
+          class="filter-tabs payment-method-options"
+          role="group"
+          aria-label="Choose a payment method">
+          <span>Loading payment methods...</span>
+        </div>
 
         <div id="payment-instructions" class="payment-instructions">
-          Select a payment method to view payment instructions.
+          Select a payment method to view its QR code and payment details.
         </div>
 
         <label for="payment-reference">
@@ -1132,6 +1166,29 @@ function renderProductDetails(product) {
   bindSampleVideos(detailContent);
   renderDiscordConnectionState();
 
+  // PAYMENT METHOD BUTTONS
+
+  $("#payment-method-options")?.addEventListener("click", event => {
+    const option = event.target.closest("[data-payment-method-id]");
+    if (!option) return;
+
+    const selectedId = option.dataset.paymentMethodId;
+    const hiddenInput = $("#payment-method");
+
+    if (!hiddenInput) return;
+
+    hiddenInput.value = selectedId;
+
+    $$("#payment-method-options [data-payment-method-id]").forEach(button => {
+      const selected = button.dataset.paymentMethodId === selectedId;
+
+      button.classList.toggle("active", selected);
+      button.setAttribute("aria-pressed", String(selected));
+    });
+
+    updatePaymentInstructions(selectedId);
+  });
+
   const detailSampleTrack = $("#detail-sample-track");
 
   $("#detail-sample-prev")?.addEventListener("click", () => {
@@ -1157,11 +1214,6 @@ function renderProductDetails(product) {
 
     renderDiscordConnectionState();
     renderPaymentMethodOptions();
-
-    $("#payment-method")?.addEventListener(
-      "change",
-      updatePaymentInstructions
-    );
 
     $("#discord-connect-button")?.addEventListener("click", event => {
       startDiscordSignIn(
