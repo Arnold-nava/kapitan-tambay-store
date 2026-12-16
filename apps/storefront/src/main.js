@@ -420,15 +420,23 @@ function renderProductDetails(product) {
 function closeProductDetails() {
   detailSection.hidden = true;
 
-  $$("main > section").forEach(section => {
-    section.hidden = false;
+  $$("#main > section, main > section").forEach(section => {
+    if (section !== detailSection) {
+      section.hidden = false;
+    }
   });
 
   currentProduct = null;
-  history.replaceState(null, "", "#products");
+
+  history.replaceState(
+    null,
+    "",
+    `${location.pathname}${location.search}#products`
+  );
 
   $("#products")?.scrollIntoView({ behavior: "smooth" });
 }
+
 
 function openCheckout(product) {
   if (!product || !checkoutDialog) return;
@@ -526,17 +534,7 @@ $("#sample-filter-tabs").addEventListener("click", event => {
   if (button) applySampleFilter(button.dataset.sampleFilter);
 });
 
-sampleTrack.addEventListener("click", event => {
-  const card = event.target.closest(".sample-card");
-  if (!card) return;
 
-  const filter = card.dataset.version;
-  const product = products.find(p => p.id === filter);
-
-  if (product) {
-    applySampleFilter(product.id);
-  }
-});
 
 $$(".sample-button").forEach(button => {
   button.addEventListener("click", () => {
@@ -588,16 +586,23 @@ checkoutDialog?.addEventListener("click", event => {
 });
 
 // Existing API health indicator
-const apiBaseUrl = import.meta.env.VITE_API_BASE_URL || "http://localhost:3000";
 
-fetch(`${apiBaseUrl}/api/health`)
-  .then(response => response.ok ? response.json() : null)
-  .then(data => {
-    if (data?.status) document.documentElement.dataset.api = "online";
-  })
-  .catch(() => {
-    document.documentElement.dataset.api = "offline";
-  });
+const apiBaseUrl = import.meta.env.VITE_API_BASE_URL;
+
+if (apiBaseUrl) {
+  fetch(new URL("/api/health", apiBaseUrl))
+    .then(response => response.ok ? response.json() : null)
+    .then(data => {
+      document.documentElement.dataset.api =
+        data?.status === "ok" ? "online" : "offline";
+    })
+    .catch(() => {
+      document.documentElement.dataset.api = "offline";
+    });
+} else {
+  delete document.documentElement.dataset.api;
+}
+
 
 // Footer year
 const year = $("#year");
