@@ -1,5 +1,10 @@
 
-/* Discord is displayed only on the dedicated checkout page. */
+/* Storefront navigation and product detail behavior. */
+
 .purchase-discord {
+  display: block;
+}
+
+[hidden] {
   display: none !important;
 }

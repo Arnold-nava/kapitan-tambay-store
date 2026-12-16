@@ -6,4 +6,5 @@ if (pathname === "/checkout") {
 } else {
   await import("./storefront-flow.js");
   await import("./main.js");
+  await import("./discord-navigation.js");
 }
