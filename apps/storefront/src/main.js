@@ -93,6 +93,9 @@ async function api(path) {
 
 // DISCORD AUTH
 
+
+// DISCORD AUTH
+
 function discordLogo() {
   return `
     <svg viewBox="0 0 24 24" aria-hidden="true">
@@ -115,28 +118,50 @@ function discordUsername() {
   );
 }
 
+function discordConnectedMarkup() {
+  return `
+    <div class="discord-connected-row">
+      <div class="discord-connected-account">
+        <span class="discord-connected-icon">${discordLogo()}</span>
+        <span class="discord-connected-copy">
+          <strong>${escapeHTML(discordUsername())}</strong>
+          <small><i></i> Connected</small>
+        </span>
+      </div>
+      <button
+        type="button"
+        class="discord-disconnect-button"
+        data-discord-disconnect>
+        Disconnect
+      </button>
+    </div>
+  `;
+}
+
 function renderDiscordConnectionState() {
   const button = $("#discord-connect-button");
   const status = $("#discord-connect-status");
+  const identity = getDiscordIdentity();
 
   if (button && status) {
-    const identity = getDiscordIdentity();
-
     if (identity) {
-      button.disabled = true;
-      button.innerHTML = `✓ Signed in as ${escapeHTML(discordUsername())}`;
+      button.hidden = true;
+      button.insertAdjacentHTML(
+        "afterend",
+        `<div id="discord-connected-state">${discordConnectedMarkup()}</div>`
+      );
 
-      status.textContent =
-        "Your Discord account is connected to this checkout.";
-
+      status.textContent = "Your Discord account is connected.";
       status.classList.add("is-connected");
     } else {
+      $("#discord-connected-state")?.remove();
+
+      button.hidden = false;
       button.disabled = false;
-      button.innerHTML = `${discordLogo()} Sign in with Discord`;
+      button.innerHTML = `${discordLogo()} Connect Discord`;
 
       status.textContent =
         "Optional. Connect your Discord account before placing your order.";
-
       status.classList.remove("is-connected");
     }
   }
@@ -147,19 +172,81 @@ function renderDiscordConnectionState() {
 function renderPurchaseDiscordState() {
   const button = $("#purchase-discord-connect-button");
   const status = $("#purchase-discord-status");
+  const identity = getDiscordIdentity();
 
   if (!button || !status) return;
 
-  if (getDiscordIdentity()) {
-    button.disabled = true;
-    button.innerHTML = `✓ Connected as ${escapeHTML(discordUsername())}`;
+  if (identity) {
+    button.hidden = true;
+
+    let connected = $("#purchase-discord-connected-state");
+
+    if (!connected) {
+      button.insertAdjacentHTML(
+        "afterend",
+        `<div id="purchase-discord-connected-state">
+          ${discordConnectedMarkup()}
+        </div>`
+      );
+    } else {
+      connected.innerHTML = discordConnectedMarkup();
+    }
+
     status.textContent = "Your Discord account is connected.";
+    status.classList.add("is-connected");
   } else {
+    $("#purchase-discord-connected-state")?.remove();
+
+    button.hidden = false;
     button.disabled = false;
     button.innerHTML = `${discordLogo()} Continue with Discord`;
+
     status.textContent = "Connect your Discord account.";
+    status.classList.remove("is-connected");
   }
 }
+
+async function disconnectDiscord(button) {
+  if (!supabaseAuth || !button) return;
+
+  const originalText = button.textContent;
+
+  button.disabled = true;
+  button.textContent = "Disconnecting...";
+
+  try {
+    const { error } = await supabaseAuth.auth.signOut({
+      scope: "local"
+    });
+
+    if (error) throw error;
+
+    discordSession = null;
+    renderDiscordConnectionState();
+  } catch (error) {
+    console.error("Discord disconnect failed:", error);
+
+    button.disabled = false;
+    button.textContent = originalText;
+
+    const status =
+      $("#discord-connect-status") ||
+      $("#purchase-discord-status");
+
+    if (status) {
+      status.textContent =
+        error.message || "Unable to disconnect Discord. Please try again.";
+      status.classList.remove("is-connected");
+    }
+  }
+}
+
+document.addEventListener("click", event => {
+  const button = event.target.closest("[data-discord-disconnect]");
+  if (!button) return;
+
+  disconnectDiscord(button);
+});
 
 async function initializeDiscordAuth() {
   if (!supabaseAuth) return;
@@ -171,6 +258,8 @@ async function initializeDiscordAuth() {
   }
 
   discordSession = data?.session || null;
+
+  renderDiscordConnectionState();
 
   supabaseAuth.auth.onAuthStateChange((_event, session) => {
     discordSession = session;
@@ -219,6 +308,7 @@ async function startDiscordSignIn(button, status) {
     button.innerHTML = `${discordLogo()} Continue with Discord`;
   }
 }
+
 
 // PAYMENT METHODS
 

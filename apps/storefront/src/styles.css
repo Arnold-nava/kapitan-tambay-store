@@ -3150,3 +3150,119 @@ p {
   font-size: 12px;
   line-height: 1.5;
 }
+
+
+/* DISCORD CONNECTED ACCOUNT */
+
+.discord-connected-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  width: 100%;
+  min-width: 0;
+  padding: 10px 12px;
+  border: 1px solid rgba(105, 217, 161, .2);
+  border-radius: 10px;
+  background: rgba(105, 217, 161, .055);
+}
+
+.discord-connected-account {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+}
+
+.discord-connected-icon {
+  display: grid;
+  width: 34px;
+  height: 34px;
+  flex: 0 0 34px;
+  place-items: center;
+  border-radius: 9px;
+  background: #5865f2;
+  color: #fff;
+}
+
+.discord-connected-icon svg {
+  width: 20px;
+  height: 20px;
+}
+
+.discord-connected-copy {
+  display: grid;
+  gap: 4px;
+  min-width: 0;
+}
+
+.discord-connected-copy strong {
+  overflow: hidden;
+  color: #f3f5ff;
+  font-size: 11px;
+  font-weight: 700;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.discord-connected-copy small {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  color: #69d9a1;
+  font-size: 9px;
+}
+
+.discord-connected-copy small i {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: #69d9a1;
+}
+
+.discord-disconnect-button {
+  flex: 0 0 auto;
+  padding: 7px 9px;
+  border: 1px solid rgba(255, 255, 255, .12);
+  border-radius: 7px;
+  background: rgba(255, 255, 255, .04);
+  color: #aab9cd;
+  font: inherit;
+  font-size: 9px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: .2s ease;
+}
+
+.discord-disconnect-button:hover:not(:disabled) {
+  border-color: rgba(248, 113, 113, .35);
+  background: rgba(248, 113, 113, .08);
+  color: #fca5a5;
+}
+
+.discord-disconnect-button:disabled {
+  opacity: .55;
+  cursor: wait;
+}
+
+.discord-connect-button[hidden],
+.purchase-discord-button[hidden] {
+  display: none !important;
+}
+
+.discord-connect-status.is-connected,
+.purchase-discord-status.is-connected {
+  color: #69d9a1;
+}
+
+@media (max-width: 390px) {
+  .discord-connected-row {
+    gap: 7px;
+    padding: 9px;
+  }
+
+  .discord-disconnect-button {
+    padding: 7px;
+    font-size: 8px;
+  }
+}
