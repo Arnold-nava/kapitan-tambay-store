@@ -1,0 +1,272 @@
+
+:root {
+  color-scheme: dark;
+  --policy-bg: #0b1220;
+  --policy-surface: #111d30;
+  --policy-border: #263750;
+  --policy-text: #edf3fc;
+  --policy-muted: #94a3b8;
+  --policy-orange: #fb923c;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+html {
+  scroll-behavior: smooth;
+}
+
+body {
+  margin: 0;
+  background: var(--policy-bg);
+  color: var(--policy-text);
+  font-family: "DM Sans", sans-serif;
+}
+
+a {
+  color: inherit;
+}
+
+.policy-wrap {
+  width: min(100% - 40px, 1000px);
+  margin-inline: auto;
+}
+
+.policy-header {
+  border-bottom: 1px solid var(--policy-border);
+  background: #080e19;
+}
+
+.policy-header-inner {
+  min-height: 76px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 20px;
+}
+
+.policy-brand {
+  display: flex;
+  align-items: center;
+  gap: 11px;
+  text-decoration: none;
+  font-family: "Space Grotesk", sans-serif;
+  font-size: 12px;
+  font-weight: 700;
+  letter-spacing: .5px;
+}
+
+.policy-brand-mark {
+  width: 38px;
+  height: 38px;
+  display: grid;
+  place-items: center;
+  border-radius: 10px;
+  background: var(--policy-orange);
+  color: #111827;
+  font-size: 13px;
+}
+
+.policy-brand b {
+  color: var(--policy-orange);
+}
+
+.policy-back {
+  color: var(--policy-muted);
+  font-size: 12px;
+  text-decoration: none;
+}
+
+.policy-back:hover,
+.policy-nav a:hover {
+  color: var(--policy-orange);
+}
+
+.policy-main {
+  padding-block: 65px 90px;
+}
+
+.policy-kicker {
+  color: var(--policy-orange);
+  font-size: 10px;
+  font-weight: 800;
+  letter-spacing: 2px;
+  text-transform: uppercase;
+}
+
+.policy-main h1 {
+  margin: 13px 0;
+  font-family: "Space Grotesk", sans-serif;
+  font-size: clamp(36px, 6vw, 56px);
+  letter-spacing: -2px;
+  line-height: 1.1;
+}
+
+.policy-intro {
+  max-width: 720px;
+  color: var(--policy-muted);
+  font-size: 14px;
+  line-height: 1.8;
+}
+
+.policy-meta {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px 22px;
+  margin-top: 25px;
+  padding: 17px 0;
+  border-block: 1px solid var(--policy-border);
+  color: var(--policy-muted);
+  font-size: 10px;
+}
+
+.policy-content {
+  max-width: 780px;
+  padding-top: 25px;
+}
+
+.policy-content h2 {
+  margin: 36px 0 12px;
+  color: #f5f7fb;
+  font-family: "Space Grotesk", sans-serif;
+  font-size: 20px;
+  letter-spacing: -.4px;
+}
+
+.policy-content h2:first-child {
+  margin-top: 12px;
+}
+
+.policy-content h3 {
+  margin: 22px 0 8px;
+  color: #e5edf8;
+  font-size: 14px;
+}
+
+.policy-content p,
+.policy-content li {
+  color: #aebbd0;
+  font-size: 13px;
+  line-height: 1.9;
+}
+
+.policy-content ul,
+.policy-content ol {
+  padding-left: 22px;
+}
+
+.policy-content li {
+  padding-left: 4px;
+  margin-bottom: 6px;
+}
+
+.policy-content a {
+  color: var(--policy-orange);
+  text-decoration: none;
+}
+
+.policy-content a:hover {
+  text-decoration: underline;
+}
+
+.policy-note {
+  margin-top: 25px;
+  padding: 18px;
+  border: 1px solid rgba(251, 146, 60, .3);
+  border-radius: 9px;
+  background: rgba(251, 146, 60, .06);
+}
+
+.policy-note p {
+  margin: 0;
+}
+
+.policy-nav {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px 20px;
+  margin-top: 55px;
+  padding-top: 22px;
+  border-top: 1px solid var(--policy-border);
+}
+
+.policy-nav a {
+  color: var(--policy-muted);
+  font-size: 11px;
+  text-decoration: none;
+}
+
+.policy-footer {
+  padding-block: 25px;
+  border-top: 1px solid var(--policy-border);
+  background: #080e19;
+}
+
+.policy-footer-inner {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.policy-footer span {
+  color: #718198;
+  font-size: 10px;
+}
+
+@media (max-width: 600px) {
+  .policy-wrap {
+    width: calc(100% - 32px);
+  }
+
+  .policy-header-inner {
+    min-height: 65px;
+  }
+
+  .policy-main {
+    padding-block: 45px 65px;
+  }
+
+  .policy-main h1 {
+    font-size: 39px;
+  }
+
+  .policy-content h2 {
+    font-size: 18px;
+  }
+
+  .policy-content p,
+  .policy-content li {
+    font-size: 12px;
+  }
+
+  .policy-nav {
+    gap: 13px 16px;
+  }
+}
+
+.policy-back {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  padding: 10px 16px;
+  border: 1px solid rgba(251, 146, 60, 0.45);
+  border-radius: 7px;
+  background: rgba(251, 146, 60, 0.10);
+  color: #fb923c;
+  font-size: 12px;
+  font-weight: 700;
+  text-decoration: none;
+  white-space: nowrap;
+  visibility: visible;
+  opacity: 1;
+}
+
+.policy-back:hover {
+  background: #fb923c;
+  color: #111827;
+  border-color: #fb923c;
+}

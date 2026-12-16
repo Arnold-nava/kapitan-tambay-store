@@ -156,14 +156,63 @@ function renderProducts() {
             </button>
 
             <button class="btn btn-card-secondary detail-button"
-              data-product-slug="${escapeHTML(product.slug)}">
-              View details
-            </button>
+                data-product-slug="${escapeHTML(product.slug)}">
+                View details
+              </button>
+
+              ${
+                samples.some(sample => sample.product_id === product.id)
+                  ? `<button class="btn btn-card-secondary samples-button"
+                      data-product-slug="${escapeHTML(product.slug)}">
+                      Watch samples
+                    </button>`
+                  : ""
+              }
           </div>
         </div>
       </article>
     `;
   }).join("");
+}
+
+function renderSampleCard(sample, product) {
+  const video = sample.video_url ||
+    publicFile("product-samples", sample.video_storage_path);
+
+  const thumbnail = publicFile(
+    "product-samples",
+    sample.thumbnail_path
+  );
+
+  return `
+    <article class="sample-card" data-version="${sample.product_id}">
+      <div class="sample-frame">
+        <video
+          controls
+          playsinline
+          preload="metadata"
+          ${thumbnail ? `poster="${escapeHTML(thumbnail)}"` : ""}
+        >
+          <source src="${escapeHTML(video)}">
+        </video>
+
+        <div class="sample-fallback">
+          <span class="sample-play">▶</span>
+          <b>${escapeHTML(sample.title)}</b>
+          <small>Video preview</small>
+        </div>
+
+        <span class="sample-version">
+          ${escapeHTML(product?.version_label || "SKILL")}
+        </span>
+      </div>
+
+      <div class="sample-caption">
+        <b>${escapeHTML(sample.title)}</b>
+        <span>${escapeHTML(product?.name || "")}</span>
+      </div>
+    </article>
+  `;
 }
 
 function renderSamples() {
@@ -173,6 +222,7 @@ function renderSamples() {
     <button class="filter-tab active"
       data-sample-filter="all"
       aria-pressed="true">All</button>
+
     ${products.map(product => `
       <button class="filter-tab"
         data-sample-filter="${product.id}"
@@ -188,53 +238,25 @@ function renderSamples() {
         <p>Product samples will be added soon.</p>
       </div>
     `;
+
     updateSampleCount();
     return;
   }
 
   sampleTrack.innerHTML = samples.map(sample => {
-    const product = products.find(p => p.id === sample.product_id);
-    const video = sample.video_url ||
-      publicFile("product-samples", sample.video_storage_path);
-    const thumbnail = publicFile("product-samples", sample.thumbnail_path);
+    const product = products.find(
+      item => item.id === sample.product_id
+    );
 
-    return `
-      <article class="sample-card" data-version="${sample.product_id}">
-        <div class="sample-frame">
-          <video
-            controls
-            playsinline
-            preload="metadata"
-            ${thumbnail ? `poster="${escapeHTML(thumbnail)}"` : ""}
-          >
-            <source src="${escapeHTML(video)}">
-          </video>
-
-          <div class="sample-fallback">
-            <span class="sample-play">▶</span>
-            <b>${escapeHTML(sample.title)}</b>
-            <small>Video preview</small>
-          </div>
-
-          <span class="sample-version">
-            ${escapeHTML(product?.version_label || "SKILL")}
-          </span>
-        </div>
-
-        <div class="sample-caption">
-          <b>${escapeHTML(sample.title)}</b>
-          <span>${escapeHTML(product?.name || "")}</span>
-        </div>
-      </article>
-    `;
+    return renderSampleCard(sample, product);
   }).join("");
 
-  bindSampleVideos();
+  bindSampleVideos(sampleTrack);
   applySampleFilter(activeFilter);
 }
 
-function bindSampleVideos() {
-  $$(".sample-card video").forEach(video => {
+function bindSampleVideos(root = document) {
+  $$(".sample-card video", root).forEach(video => {
     const card = video.closest(".sample-card");
     const fallback = $(".sample-fallback", card);
 
@@ -257,7 +279,6 @@ function bindSampleVideos() {
     }
   });
 }
-
 function updateSampleCount() {
   const visible = $$(".sample-card", sampleTrack)
     .filter(card => !card.hidden).length;
@@ -337,6 +358,39 @@ function renderProductDetails(product) {
           ${escapeHTML(product.full_description || product.description || product.short_description || "")}
         </p>
 
+                <section class="detail-samples" id="detail-samples">
+          <div class="detail-samples-heading">
+            <div>
+              <p class="eyebrow">PRODUCT PREVIEW</p>
+              <h2>Watch it in action.</h2>
+            </div>
+
+            <div class="carousel-arrows">
+              <button class="icon-button"
+                type="button"
+                id="detail-sample-prev"
+                aria-label="Previous videos">←</button>
+
+              <button class="icon-button"
+                type="button"
+                id="detail-sample-next"
+                aria-label="Next videos">→</button>
+            </div>
+          </div>
+
+          <div class="sample-track detail-sample-track"
+            id="detail-sample-track">
+            ${
+              samples.filter(sample => sample.product_id === product.id)
+                .map(sample => renderSampleCard(sample, product))
+                .join("") ||
+              `<p class="detail-no-samples">
+                Samples for this product are coming soon.
+              </p>`
+            }
+          </div>
+        </section>
+
         ${tools.length ? `
           <h2>Supported AI tools</h2>
           <div class="supported-tools detail-tools">
@@ -404,6 +458,26 @@ function renderProductDetails(product) {
       </aside>
     </div>
   `;
+
+    const detailSampleTrack = $("#detail-sample-track");
+
+  if (detailSampleTrack) {
+    bindSampleVideos(detailContent);
+
+    $("#detail-sample-prev")?.addEventListener("click", () => {
+      detailSampleTrack.scrollBy({
+        left: -220,
+        behavior: "smooth"
+      });
+    });
+
+    $("#detail-sample-next")?.addEventListener("click", () => {
+      detailSampleTrack.scrollBy({
+        left: 220,
+        behavior: "smooth"
+      });
+    });
+  }
 
   detailSection.hidden = false;
 
@@ -526,6 +600,15 @@ productGrid.addEventListener("click", event => {
       renderProductDetails(product);
     }
   }
+
+  const samplesButton = event.target.closest(".samples-button");
+
+if (samplesButton) {
+  $("#samples")?.scrollIntoView({
+    behavior: "smooth",
+    block: "start"
+  });
+}
 });
 
 // Sample filters
