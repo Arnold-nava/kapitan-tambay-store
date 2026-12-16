@@ -540,9 +540,10 @@ function renderPage() {
 }
 
 function renderPaymentMethods() {
-  const select = $("#payment-method");
+  const input = $("#payment-method");
+  const container = $("#payment-method-options");
 
-  if (!select) return;
+  if (!input || !container) return;
 
   const enabled = paymentMethods
     .filter(method => method.enabled === true)
@@ -552,28 +553,65 @@ function renderPaymentMethods() {
     );
 
   if (!enabled.length) {
-    select.innerHTML = `
-      <option value="">
-        No payment methods available
-      </option>
+    input.value = "";
+
+    container.innerHTML = `
+      <p class="kt-payment-empty">
+        No payment methods are currently available.
+      </p>
     `;
 
+    updatePaymentInstructions();
     return;
   }
 
-  select.innerHTML = `
-    <option value="">Choose payment method</option>
+  container.innerHTML = enabled.map(method => `
+    <button
+      type="button"
+      class="kt-payment-method-option"
+      data-payment-method-id="${escapeHTML(method.id)}"
+      aria-pressed="false"
+    >
+      <span class="kt-payment-option-icon">?</span>
 
-    ${enabled.map(method => `
-      <option value="${escapeHTML(method.id)}">
-        ${escapeHTML(method.name)}
-      </option>
-    `).join("")}
-  `;
+      <span class="kt-payment-option-copy">
+        <strong>${escapeHTML(method.name)}</strong>
+        <small>Pay using ${escapeHTML(method.name)}</small>
+      </span>
 
+      <span class="kt-payment-option-check" aria-hidden="true">?</span>
+    </button>
+  `).join("");
+
+  input.value = "";
   updatePaymentInstructions();
 }
 
+function selectPaymentMethod(id) {
+  const input = $("#payment-method");
+  const container = $("#payment-method-options");
+
+  if (!input || !container) return;
+
+  const selected = paymentMethods.find(method =>
+    String(method.id) === String(id) &&
+    method.enabled === true
+  );
+
+  if (!selected) return;
+
+  input.value = String(selected.id);
+
+  container.querySelectorAll(".kt-payment-method-option").forEach(button => {
+    const active =
+      button.dataset.paymentMethodId === String(selected.id);
+
+    button.classList.toggle("is-selected", active);
+    button.setAttribute("aria-pressed", String(active));
+  });
+
+  updatePaymentInstructions();
+}
 function updatePaymentInstructions() {
   const selectedId = $("#payment-method")?.value;
   const container = $("#payment-instructions");

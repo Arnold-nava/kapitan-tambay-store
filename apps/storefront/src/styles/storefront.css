@@ -3266,3 +3266,8 @@ p {
     font-size: 8px;
   }
 }
+
+/* Ensure hidden sections never override the hidden attribute. */
+[hidden] {
+  display: none !important;
+}

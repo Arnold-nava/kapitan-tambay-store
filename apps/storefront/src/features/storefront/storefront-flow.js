@@ -1,16 +1,40 @@
 
 import "../../styles/storefront-flow.css";
 
-function restoreStorefront() {
+function isProductRoute() {
+  return /^#product\/.+/.test(window.location.hash);
+}
+
+function restoreStorefront(targetHash = "#products") {
   const detailSection = document.querySelector("#product-detail");
 
   if (detailSection) {
     detailSection.hidden = true;
+    detailSection.setAttribute("hidden", "");
   }
 
   document.querySelectorAll("main > section").forEach(section => {
-    section.hidden = false;
+    if (section.id !== "product-detail") {
+      section.hidden = false;
+      section.removeAttribute("hidden");
+    }
   });
+
+  const nextUrl =
+    `${window.location.pathname}${window.location.search}${targetHash}`;
+
+  window.history.pushState(null, "", nextUrl);
+
+  const target = document.querySelector(targetHash);
+
+  if (target) {
+    requestAnimationFrame(() => {
+      target.scrollIntoView({
+        behavior: "smooth",
+        block: "start"
+      });
+    });
+  }
 }
 
 document.addEventListener("click", event => {
@@ -20,6 +44,7 @@ document.addEventListener("click", event => {
 
   if (!target) return;
 
+  // Handle Buy Now.
   const buyButton = target.closest("#detail-buy-now");
 
   if (buyButton) {
@@ -52,33 +77,51 @@ document.addEventListener("click", event => {
     return;
   }
 
+  // Handle all storefront navigation links.
   const anchor = target.closest('a[href^="#"]');
 
   if (!anchor) return;
 
   const hash = anchor.getAttribute("href");
 
-  if (!hash || hash === "#" || hash.startsWith("#product/")) {
-    return;
-  }
+  if (!hash || hash === "#") return;
 
   const detailSection = document.querySelector("#product-detail");
 
-  if (!detailSection || detailSection.hidden) {
-    return;
-  }
+  if (!detailSection || detailSection.hidden) return;
 
-  restoreStorefront();
+  event.preventDefault();
+  event.stopPropagation();
+  event.stopImmediatePropagation();
+
+  restoreStorefront(hash);
 }, true);
 
+// Restore the storefront when browser Back or Forward is used.
 window.addEventListener("popstate", () => {
-  if (!/^#product\/.+/.test(window.location.hash)) {
-    restoreStorefront();
+  if (!isProductRoute()) {
+    const detailSection = document.querySelector("#product-detail");
+
+    if (detailSection) detailSection.hidden = true;
+
+    document.querySelectorAll("main > section").forEach(section => {
+      if (section.id !== "product-detail") {
+        section.hidden = false;
+      }
+    });
   }
 });
 
 window.addEventListener("hashchange", () => {
-  if (!/^#product\/.+/.test(window.location.hash)) {
-    restoreStorefront();
+  if (!isProductRoute()) {
+    const detailSection = document.querySelector("#product-detail");
+
+    if (detailSection) detailSection.hidden = true;
+
+    document.querySelectorAll("main > section").forEach(section => {
+      if (section.id !== "product-detail") {
+        section.hidden = false;
+      }
+    });
   }
 });
