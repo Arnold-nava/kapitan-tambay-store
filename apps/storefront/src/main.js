@@ -81,7 +81,9 @@ function renderProducts() {
       ? product.features.slice(0, 4)
       : [];
 
-    const version = escapeHTML(product.version_label || "Digital skill");
+    const version = product.version_label
+  ? escapeHTML(product.version_label)
+  : "";
 
     return `
       <article class="product-card dynamic-product-card">
@@ -97,7 +99,7 @@ function renderProducts() {
                  </div>`
           }
 
-          <span class="dynamic-product-version">${version}</span>
+          ${version ? `<span class="dynamic-product-version">${version}</span>` : ""}
 
           ${
             product.is_featured
@@ -108,10 +110,9 @@ function renderProducts() {
 
         <div class="product-content">
           <div class="product-meta">
-            <span class="version-tag">${version}</span>
+            ${version ? `<span class="version-tag">${version}</span>` : ""}
             <span class="digital-tag"><i></i> DIGITAL DOWNLOAD</span>
           </div>
-
           <h3>${escapeHTML(product.name)}</h3>
 
           <p class="product-description">
@@ -324,7 +325,9 @@ function renderProductDetails(product) {
         <p class="eyebrow">KAPITAN TAMBAY / DIGITAL SKILL</p>
 
         <div class="detail-meta">
-          <span class="version-tag">${escapeHTML(product.version_label || "")}</span>
+          ${product.version_label
+            ? `<span class="version-tag">${escapeHTML(product.version_label)}</span>`
+            : ""}
           <span class="digital-tag"><i></i> DIGITAL DOWNLOAD</span>
         </div>
 

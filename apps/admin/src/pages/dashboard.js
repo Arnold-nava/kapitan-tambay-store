@@ -1,3 +1,4 @@
+
 import { signOut } from "../services/auth.service.js";
 import { getOrders, reviewOrder } from "../services/orders.service.js";
 import { renderSidebar } from "../components/sidebar.js";
@@ -11,80 +12,147 @@ export async function renderDashboard(app, user) {
       ${renderSidebar(user)}
 
       <main class="admin-main">
-        <section id="overview-page" class="admin-page">
-          <header class="dashboard-header">
-            <div>
-              <p class="dashboard-eyebrow">STORE MANAGEMENT</p>
-              <h1>Overview</h1>
-              <p class="dashboard-subtitle">Manage orders and verify customer payments.</p>
+        <header class="admin-topbar">
+          <div class="topbar-context">
+            <span class="topbar-kicker">KAPITAN TAMBAY</span>
+            <span class="topbar-divider">/</span>
+            <strong id="topbar-page-name">Overview</strong>
+          </div>
+
+          <div class="topbar-right">
+            <div class="topbar-live">
+              <span></span>
+              SYSTEM OPERATIONAL
             </div>
-
-            <button id="refresh-orders" class="refresh-button" type="button">
-              ↻ Refresh
-            </button>
-          </header>
-
-          <section class="dashboard-stats">
-            <article class="stat-card">
-              <span>Total orders</span>
-              <strong id="stat-total">—</strong>
-            </article>
-            <article class="stat-card">
-              <span>Pending review</span>
-              <strong id="stat-pending">—</strong>
-            </article>
-            <article class="stat-card">
-              <span>Verified</span>
-              <strong id="stat-verified">—</strong>
-            </article>
-            <article class="stat-card">
-              <span>Rejected</span>
-              <strong id="stat-rejected">—</strong>
-            </article>
-          </section>
-
-          <section class="orders-section" id="orders-section">
-            <div class="orders-section-header">
+            <div class="topbar-user">
+              <div class="topbar-avatar">KT</div>
               <div>
-                <h2>Recent orders</h2>
-                <p>Review customer payments and order details.</p>
+                <strong>Administrator</strong>
+                <span>Store management</span>
               </div>
             </div>
+          </div>
+        </header>
 
-            <div id="orders-content">
-              <div class="orders-loading">Loading orders...</div>
-            </div>
-          </section>
-        </section>
-
-        <section id="orders-page" class="admin-page" hidden>
-          <header class="dashboard-header">
-            <div>
-              <p class="dashboard-eyebrow">STORE MANAGEMENT</p>
-              <h1>Orders</h1>
-              <p class="dashboard-subtitle">Review customer payments and order details.</p>
-            </div>
-            <button id="refresh-orders-page" class="refresh-button" type="button">
-              ↻ Refresh
-            </button>
-          </header>
-
-          <section class="orders-section">
-            <div class="orders-section-header">
+        <div class="admin-content">
+          <section id="overview-page" class="admin-page">
+            <header class="page-heading">
               <div>
-                <h2>All orders</h2>
-                <p>Review and process customer orders.</p>
+                <p class="dashboard-eyebrow">YOUR STORE AT A GLANCE</p>
+                <h1>Overview<span class="heading-period">.</span></h1>
+                <p class="dashboard-subtitle">
+                  Monitor store activity and manage incoming orders.
+                </p>
               </div>
-            </div>
-            <div id="all-orders-content">
-              <div class="orders-loading">Loading orders...</div>
-            </div>
-          </section>
-        </section>
 
-        <section id="products-page" class="admin-page" hidden>
-          <div id="products-page-content"></div>
-        </section>
+              <button id="refresh-orders" class="refresh-button" type="button">
+                <span class="button-icon">↻</span>
+                Refresh data
+              </button>
+            </header>
+
+            <section class="dashboard-stats">
+              <article class="stat-card stat-total">
+                <div class="stat-card-top">
+                  <span class="stat-label">TOTAL ORDERS</span>
+                  <span class="stat-icon">▤</span>
+                </div>
+                <strong id="stat-total">—</strong>
+                <span class="stat-description">All recorded orders</span>
+              </article>
+
+              <article class="stat-card stat-pending">
+                <div class="stat-card-top">
+                  <span class="stat-label">PENDING REVIEW</span>
+                  <span class="stat-icon">◷</span>
+                </div>
+                <strong id="stat-pending">—</strong>
+                <span class="stat-description">Waiting for your action</span>
+              </article>
+
+              <article class="stat-card stat-verified">
+                <div class="stat-card-top">
+                  <span class="stat-label">VERIFIED</span>
+                  <span class="stat-icon">✓</span>
+                </div>
+                <strong id="stat-verified">—</strong>
+                <span class="stat-description">Successfully approved</span>
+              </article>
+
+              <article class="stat-card stat-rejected">
+                <div class="stat-card-top">
+                  <span class="stat-label">REJECTED</span>
+                  <span class="stat-icon">×</span>
+                </div>
+                <strong id="stat-rejected">—</strong>
+                <span class="stat-description">Orders not approved</span>
+              </article>
+            </section>
+
+            <section class="orders-section dashboard-orders">
+              <div class="orders-section-header">
+                <div>
+                  <p class="section-overline">ORDER MANAGEMENT</p>
+                  <h2>Recent orders</h2>
+                  <p>Review customer submissions and payment details.</p>
+                </div>
+
+                <button class="text-link-button" type="button" data-page-jump="orders">
+                  View all orders <span>→</span>
+                </button>
+              </div>
+
+              <div id="orders-content">
+                <div class="orders-loading">Loading orders...</div>
+              </div>
+            </section>
+
+            <footer class="dashboard-footer">
+              <span>KT ADMIN CONTROL CENTER</span>
+              <span>SECURE MANAGEMENT ENVIRONMENT</span>
+            </footer>
+          </section>
+
+          <section id="orders-page" class="admin-page" hidden>
+            <header class="page-heading">
+              <div>
+                <p class="dashboard-eyebrow">TRANSACTION WORKSPACE</p>
+                <h1>Orders<span class="heading-period">.</span></h1>
+                <p class="dashboard-subtitle">
+                  Review, verify, and manage customer orders.
+                </p>
+              </div>
+
+              <button id="refresh-orders-page" class="refresh-button" type="button">
+                <span class="button-icon">↻</span>
+                Refresh data
+              </button>
+            </header>
+
+            <section class="orders-section">
+              <div class="orders-section-header">
+                <div>
+                  <p class="section-overline">ALL TRANSACTIONS</p>
+                  <h2>Order records</h2>
+                  <p>All customer orders submitted to your store.</p>
+                </div>
+              </div>
+
+              <div id="all-orders-content">
+                <div class="orders-loading">Loading orders...</div>
+              </div>
+            </section>
+
+            <footer class="dashboard-footer">
+              <span>KT ADMIN CONTROL CENTER</span>
+              <span>ORDER MANAGEMENT</span>
+            </footer>
+          </section>
+
+          <section id="products-page" class="admin-page" hidden>
+            <div id="products-page-content"></div>
+          </section>
+        </div>
       </main>
     </div>
 
@@ -96,6 +164,7 @@ export async function renderDashboard(app, user) {
   const allOrdersContent = app.querySelector("#all-orders-content");
   const refreshButton = app.querySelector("#refresh-orders");
   const refreshOrdersPage = app.querySelector("#refresh-orders-page");
+  const productsContainer = app.querySelector("#products-page-content");
 
   let orders = [];
   let loading = false;
@@ -118,7 +187,7 @@ export async function renderDashboard(app, user) {
     [refreshButton, refreshOrdersPage].forEach((button) => {
       if (button) {
         button.disabled = true;
-        button.textContent = "Loading...";
+        button.innerHTML = `<span class="button-icon">↻</span> Loading...`;
       }
     });
 
@@ -149,7 +218,7 @@ export async function renderDashboard(app, user) {
       [refreshButton, refreshOrdersPage].forEach((button) => {
         if (button) {
           button.disabled = false;
-          button.textContent = "↻ Refresh";
+          button.innerHTML = `<span class="button-icon">↻</span> Refresh data`;
         }
       });
     }
@@ -190,16 +259,21 @@ export async function renderDashboard(app, user) {
       button.disabled = true;
     });
 
-    errorElement.hidden = true;
-    errorElement.textContent = "";
+    if (errorElement) {
+      errorElement.hidden = true;
+      errorElement.textContent = "";
+    }
 
     try {
       await reviewOrder(orderId, action, noteElement?.value || "");
       closeReview();
       await loadOrders();
     } catch (error) {
-      errorElement.textContent = error.message || "Unable to process this review.";
-      errorElement.hidden = false;
+      if (errorElement) {
+        errorElement.textContent =
+          error.message || "Unable to process this review.";
+        errorElement.hidden = false;
+      }
 
       buttons.forEach((button) => {
         button.disabled = false;
@@ -220,35 +294,50 @@ export async function renderDashboard(app, user) {
   refreshButton.addEventListener("click", loadOrders);
   refreshOrdersPage.addEventListener("click", loadOrders);
 
-  const productsContainer = app.querySelector("#products-page-content");
+  async function navigateTo(page) {
+    const validPages = ["overview", "orders", "products"];
+    if (!validPages.includes(page)) return;
+
+    app.querySelectorAll("[data-page]").forEach((button) => {
+      button.classList.toggle("active", button.dataset.page === page);
+    });
+
+    app.querySelectorAll(".admin-page").forEach((section) => {
+      section.hidden = section.id !== `${page}-page`;
+    });
+
+    const pageName = app.querySelector("#topbar-page-name");
+    if (pageName) {
+      pageName.textContent =
+        page.charAt(0).toUpperCase() + page.slice(1);
+    }
+
+    if (page === "products" && !productsContainer.dataset.loaded) {
+      productsContainer.dataset.loaded = "true";
+
+      try {
+        await renderProductsPage(productsContainer);
+      } catch (error) {
+        productsContainer.innerHTML = `
+          <div class="dashboard-error">
+            <strong>Products manager could not load.</strong>
+            <p>${escapeHTML(error.message || "Please try again.")}</p>
+          </div>
+        `;
+        delete productsContainer.dataset.loaded;
+      }
+    }
+  }
 
   app.querySelectorAll("[data-page]").forEach((button) => {
-    button.addEventListener("click", async () => {
-      const page = button.dataset.page;
+    button.addEventListener("click", () => {
+      navigateTo(button.dataset.page);
+    });
+  });
 
-      app.querySelectorAll("[data-page]").forEach((item) => {
-        item.classList.toggle("active", item === button);
-      });
-
-      app.querySelectorAll(".admin-page").forEach((section) => {
-        section.hidden = section.id !== `${page}-page`;
-      });
-
-      if (page === "products" && !productsContainer.dataset.loaded) {
-        productsContainer.dataset.loaded = "true";
-
-        try {
-          await renderProductsPage(productsContainer);
-        } catch (error) {
-          productsContainer.innerHTML = `
-            <div class="dashboard-error">
-              <strong>Products manager could not load.</strong>
-              <p>${escapeHTML(error.message)}</p>
-            </div>
-          `;
-          delete productsContainer.dataset.loaded;
-        }
-      }
+  app.querySelectorAll("[data-page-jump]").forEach((button) => {
+    button.addEventListener("click", () => {
+      navigateTo(button.dataset.pageJump);
     });
   });
 
@@ -262,7 +351,7 @@ export async function renderDashboard(app, user) {
     } catch (error) {
       console.error("Sign out failed:", error);
       button.disabled = false;
-      button.textContent = "↪ Sign out";
+      button.innerHTML = `<span class="logout-icon">↗</span><span>Sign out</span>`;
     }
   });
 
