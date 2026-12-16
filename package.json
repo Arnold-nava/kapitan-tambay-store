@@ -1,0 +1,21 @@
+{
+  "name": "kapitan-tambay-store",
+  "private": true,
+  "type": "module",
+  "workspaces": [
+    "apps/storefront",
+    "apps/server"
+  ],
+  "scripts": {
+    "dev": "concurrently -k -n WEB,API -c cyan,green \"npm run dev --workspace @kapitan-tambay/storefront\" \"npm run dev --workspace @kapitan-tambay/server\"",
+    "dev:web": "npm run dev --workspace @kapitan-tambay/storefront",
+    "dev:api": "npm run dev --workspace @kapitan-tambay/server"
+  },
+  "devDependencies": {
+    "concurrently": "^9.1.2",
+    "vite": "^8.4.4"
+  },
+  "dependencies": {
+    "@supabase/supabase-js": "^2.120.1"
+  }
+}
