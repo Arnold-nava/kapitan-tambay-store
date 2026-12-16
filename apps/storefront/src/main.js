@@ -30,6 +30,28 @@ function getDiscordIdentity(session = discordSession) {
   ) || null;
 }
 
+
+function getDiscordIdentity(session = discordSession) {
+  const user = session?.user;
+
+  if (!user) return null;
+
+  const identity = user.identities?.find(
+    item => item.provider === "discord"
+  );
+
+  if (
+    user.app_metadata?.provider === "discord" ||
+    identity
+  ) {
+    return identity || {
+      identity_data: user.user_metadata || {}
+    };
+  }
+
+  return null;
+}
+
 function renderDiscordConnectionState() {
   const button = $("#discord-connect-button");
   const status = $("#discord-connect-status");
@@ -37,19 +59,40 @@ function renderDiscordConnectionState() {
   if (!button || !status) return;
 
   const identity = getDiscordIdentity();
+  const metadata = identity?.identity_data || {};
 
   if (identity) {
+    const username =
+      metadata.username ||
+      metadata.user_name ||
+      metadata.full_name ||
+      metadata.name ||
+      "Discord account";
+
     button.disabled = true;
-    button.textContent = "✓ Discord connected";
-    status.textContent = "Your Discord account is linked to this checkout.";
+    button.innerHTML = `✓ Signed in as ${escapeHTML(username)}`;
+
+    status.textContent =
+      "Your Discord account is connected to this checkout.";
+
     status.classList.add("is-connected");
   } else {
     button.disabled = false;
-    button.textContent = "Connect Discord";
-    status.textContent = "Connect your Discord account for Discord delivery.";
+    button.innerHTML = `
+      <svg viewBox="0 0 24 24" aria-hidden="true">
+        <path fill="currentColor"
+          d="M19.7 5.3A18.7 18.7 0 0 0 15.1 4l-.6 1.2a17 17 0 0 0-5 0L8.9 4a18.7 18.7 0 0 0-4.6 1.3C1.4 9.5.6 13.6 1 17.7a18.8 18.8 0 0 0 5.7 2.9l1.2-2a12 12 0 0 1-1.9-.9l.5-.4a13.4 13.4 0 0 0 13 0l.5.4a12 12 0 0 1-1.9.9l1.2 2a18.8 18.8 0 0 0 5.7-2.9c.5-4.8-.8-8.8-3.3-12.4ZM8.5 15.2c-1 0-1.8-.9-1.8-2s.8-2 1.8-2 1.8.9 1.8 2-.8 2-1.8 2Zm7 0c-1 0-1.8-.9-1.8-2s.8-2 1.8-2 1.8.9 1.8 2-.8 2-1.8 2Z"/>
+      </svg>
+      Sign in with Discord
+    `;
+
+    status.textContent =
+      "Optional. Sign in to connect your Discord for delivery.";
+
     status.classList.remove("is-connected");
   }
 }
+
 
 async function initializeDiscordAuth() {
   const { data, error } = await supabaseAuth.auth.getSession();
