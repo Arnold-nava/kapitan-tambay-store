@@ -382,3 +382,40 @@
     flex-direction: column;
   }
 }
+
+
+/* PAYMENT QR IMAGE PICKER */
+
+.payment-method-editor input[type="file"] {
+  width: 100%;
+  min-height: 58px;
+  padding: 10px;
+  border: 1px dashed #49617d;
+  border-radius: 10px;
+  background: #0b1728;
+  color: #aebdd0;
+  font-size: 11px;
+  cursor: pointer;
+}
+
+.payment-method-editor input[type="file"]:hover {
+  border-color: var(--admin-orange);
+  background: #111f32;
+}
+
+.payment-method-editor input[type="file"]::file-selector-button {
+  min-height: 36px;
+  margin-right: 12px;
+  padding: 0 14px;
+  border: 1px solid rgba(244, 119, 33, .35);
+  border-radius: 7px;
+  background: rgba(244, 119, 33, .13);
+  color: #ffb078;
+  font-size: 10px;
+  font-weight: 800;
+  cursor: pointer;
+}
+
+.payment-method-editor input[type="file"]::file-selector-button:hover {
+  background: rgba(244, 119, 33, .23);
+}
