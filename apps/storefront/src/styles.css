@@ -2725,3 +2725,92 @@ p {
 .discord-connect-status.is-connected {
   color: #69d9a1;
 }
+
+/* DISCORD SIGN IN */
+
+.discord-auth-card {
+  padding: 18px;
+  margin: 18px 0;
+  border: 1px solid rgba(88, 101, 242, 0.25);
+  border-radius: 14px;
+  background: rgba(88, 101, 242, 0.055);
+}
+
+.discord-auth-info {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin-bottom: 15px;
+}
+
+.discord-auth-icon {
+  display: grid;
+  place-items: center;
+  width: 42px;
+  height: 42px;
+  flex-shrink: 0;
+  border-radius: 12px;
+  color: #fff;
+  background: #5865f2;
+}
+
+.discord-auth-icon svg {
+  width: 24px;
+  height: 24px;
+}
+
+.discord-auth-info strong,
+.discord-auth-info small {
+  display: block;
+}
+
+.discord-auth-info strong {
+  font-size: 14px;
+  color: var(--text, #fff);
+}
+
+.discord-auth-info small {
+  margin-top: 4px;
+  font-size: 12px;
+  color: var(--muted, #94a3b8);
+}
+
+.discord-signin-button {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  width: 100%;
+  min-height: 46px;
+  padding: 12px 16px;
+  border: 0;
+  border-radius: 9px;
+  background: #5865f2;
+  color: #fff;
+  font-size: 14px;
+  font-weight: 700;
+  cursor: pointer;
+  transition: background .2s, transform .2s;
+}
+
+.discord-signin-button:hover {
+  background: #4752c4;
+  transform: translateY(-1px);
+}
+
+.discord-signin-button:disabled {
+  opacity: .65;
+  cursor: not-allowed;
+  transform: none;
+}
+
+.discord-auth-status {
+  margin: 12px 0 0;
+  color: var(--muted, #94a3b8);
+  font-size: 12px;
+  line-height: 1.6;
+}
+
+.discord-auth-status.is-connected {
+  color: #22c55e;
+}

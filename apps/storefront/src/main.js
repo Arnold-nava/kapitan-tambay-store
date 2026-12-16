@@ -112,7 +112,8 @@ function renderDiscordConnectionState() {
       "Discord account";
 
     button.disabled = true;
-    button.innerHTML = `✓ Signed in as ${escapeHTML(username)}`;
+    button.innerHTML = `✓ Connected as ${escapeHTML(username)}`;
+button.classList.add("is-connected");
 
     status.textContent =
       "Your Discord account is connected to this checkout.";
@@ -126,6 +127,7 @@ function renderDiscordConnectionState() {
           d="M19.7 5.3A18.7 18.7 0 0 0 15.1 4l-.6 1.2a17 17 0 0 0-5 0L8.9 4a18.7 18.7 0 0 0-4.6 1.3C1.4 9.5.6 13.6 1 17.7a18.8 18.8 0 0 0 5.7 2.9l1.2-2a12 12 0 0 1-1.9-.9l.5-.4a13.4 13.4 0 0 0 13 0l.5.4a12 12 0 0 1-1.9.9l1.2 2a18.8 18.8 0 0 0 5.7-2.9c.5-4.8-.8-8.8-3.3-12.4ZM8.5 15.2c-1 0-1.8-.9-1.8-2s.8-2 1.8-2 1.8.9 1.8 2-.8 2-1.8 2Zm7 0c-1 0-1.8-.9-1.8-2s.8-2 1.8-2 1.8.9 1.8 2-.8 2-1.8 2Z"/>
       </svg>
       Sign in with Discord
+      
     `;
 
     status.textContent =
@@ -562,26 +564,33 @@ function renderCheckout(product) {
           autocomplete="email"
           required>
 
-        <div class="discord-connect-card">
-          <div class="discord-connect-heading">
-            <span class="discord-connect-icon">D</span>
-            <div>
-              <strong>Connect your Discord</strong>
-              <small>For Discord access after payment approval.</small>
-            </div>
-          </div>
+        <div class="discord-auth-card">
+  <div class="discord-auth-info">
+    <span class="discord-auth-icon">
+      <svg viewBox="0 0 24 24" aria-hidden="true">
+        <path fill="currentColor"
+          d="M19.7 5.3A18.7 18.7 0 0 0 15.1 4l-.6 1.2a17 17 0 0 0-5 0L8.9 4a18.7 18.7 0 0 0-4.6 1.3C1.4 9.5.6 13.6 1 17.7a18.8 18.8 0 0 0 5.7 2.9l1.2-2a12 12 0 0 1-1.9-.9l.5-.4a13.4 13.4 0 0 0 13 0l.5.4a12 12 0 0 1-1.9.9l1.2 2a18.8 18.8 0 0 0 5.7-2.9c.5-4.8-.8-8.8-3.3-12.4ZM8.5 15.2c-1 0-1.8-.9-1.8-2s.8-2 1.8-2 1.8.9 1.8 2-.8 2-1.8 2Zm7 0c-1 0-1.8-.9-1.8-2s.8-2 1.8-2 1.8.9 1.8 2-.8 2-1.8 2Z"/>
+      </svg>
+    </span>
 
-          <button
-            type="button"
-            id="discord-connect-button"
-            class="discord-connect-button">
-            Connect Discord
-          </button>
+    <div>
+      <strong>Discord account</strong>
+      <small>Sign in to connect your account.</small>
+    </div>
+  </div>
 
-          <p id="discord-connect-status" class="discord-connect-status">
-            Connect your Discord account for Discord delivery.
-          </p>
-        </div>
+  <button
+    type="button"
+    id="discord-connect-button"
+    class="discord-signin-button">
+    <span>Sign in with Discord</span>
+    <span>↗</span>
+  </button>
+
+  <p id="discord-connect-status" class="discord-auth-status">
+    Optional. Connect your Discord account before placing your order.
+  </p>
+</div>
 
         <label for="payment-method">Payment method</label>
         <select id="payment-method" name="payment_method" required>
