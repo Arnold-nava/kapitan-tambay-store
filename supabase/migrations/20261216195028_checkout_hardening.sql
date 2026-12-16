@@ -1,13 +1,9 @@
 
--- Prevent duplicate customer emails, including different letter casing.
-create unique index if not exists customers_email_lower_unique
-on public.customers (lower(trim(email)));
-
--- One payment record per order.
+-- Ensure each order has only one payment record.
 create unique index if not exists payments_order_id_unique
 on public.payments (order_id);
 
--- Atomic admin payment review.
+-- Atomic administrator payment review.
 create or replace function public.admin_review_order(
   p_order_id uuid,
   p_action text,
@@ -17,16 +13,19 @@ create or replace function public.admin_review_order(
 returns jsonb
 language plpgsql
 security definer
-set search_path = public
+set search_path = ''
 as $$
 declare
   v_order public.orders%rowtype;
   v_payment public.payments%rowtype;
   v_customer public.customers%rowtype;
   v_next_status text;
-  v_channel text;
 begin
-  if p_action not in ('verified', 'rejected', 'resubmission_requested') then
+  if p_action not in (
+    'verified',
+    'rejected',
+    'resubmission_requested'
+  ) then
     raise exception 'Invalid review action';
   end if;
 
@@ -123,21 +122,25 @@ begin
     p_actor,
     'admin',
     'payment_' || p_action,
-    jsonb_build_object('note', p_note)
+    jsonb_build_object(
+      'note',
+      nullif(trim(p_note), ''),
+      'payment_id',
+      v_payment.id
+    )
   );
 
   return jsonb_build_object(
     'success', true,
-    'order_reference', v_order.order_reference,
-    'payment_status', p_action,
+    'order_id', p_order_id,
     'order_status', v_next_status,
-    'delivery_queued', p_action = 'verified'
+    'payment_status', p_action
   );
 end;
 $$;
 
-revoke all on function public.admin_review_order(uuid, text, text, uuid)
+revoke all on function public.admin_review_order(uuid,text,text,uuid)
 from public, anon, authenticated;
 
-grant execute on function public.admin_review_order(uuid, text, text, uuid)
+grant execute on function public.admin_review_order(uuid,text,text,uuid)
 to service_role;
