@@ -1,11 +1,8 @@
-
 import "../../styles/storefront.css";
 import "../../styles/checkout.css";
-
 import { createClient } from "@supabase/supabase-js";
 
-const $ = (selector, root = document) =>
-  root.querySelector(selector);
+const $ = (selector, root = document) => root.querySelector(selector);
 
 const SUPABASE_URL = import.meta.env.VITE_SUPABASE_URL;
 const SUPABASE_KEY = import.meta.env.VITE_SUPABASE_ANON_KEY;
@@ -45,10 +42,7 @@ function money(price, currency = "PHP") {
 
 function publicFile(bucket, path) {
   if (!path) return "";
-
-  if (/^https?:\/\//i.test(path)) {
-    return path;
-  }
+  if (/^https?:\/\//i.test(path)) return path;
 
   return `${SUPABASE_URL}/storage/v1/object/public/${bucket}/${path
     .split("/")
@@ -58,17 +52,13 @@ function publicFile(bucket, path) {
 
 function getDiscordIdentity(session = discordSession) {
   const user = session?.user;
-
   if (!user) return null;
 
   const identity = user.identities?.find(
     item => item.provider === "discord"
   );
 
-  if (
-    user.app_metadata?.provider === "discord" ||
-    identity
-  ) {
+  if (user.app_metadata?.provider === "discord" || identity) {
     return identity || {
       identity_data: user.user_metadata || {}
     };
@@ -104,20 +94,15 @@ function discordLogo() {
 }
 
 async function api(path) {
-  const response = await fetch(
-    `${SUPABASE_URL}/rest/v1/${path}`,
-    {
-      headers: {
-        apikey: SUPABASE_KEY,
-        Authorization: `Bearer ${SUPABASE_KEY}`
-      }
+  const response = await fetch(`${SUPABASE_URL}/rest/v1/${path}`, {
+    headers: {
+      apikey: SUPABASE_KEY,
+      Authorization: `Bearer ${SUPABASE_KEY}`
     }
-  );
+  });
 
   if (!response.ok) {
-    throw new Error(
-      `Store request failed: ${response.status}`
-    );
+    throw new Error(`Store request failed: ${response.status}`);
   }
 
   return response.json();
@@ -142,20 +127,14 @@ function renderFatal(title, message) {
 }
 
 function renderPage() {
-  const image = publicFile(
-    "product-images",
-    product.card_image_path
-  );
-
-  const finalPrice =
-    product.discount_price ?? product.price;
+  const image = publicFile("product-images", product.card_image_path);
+  const finalPrice = product.discount_price ?? product.price;
 
   const hasDiscount =
     product.discount_price != null &&
     Number(product.discount_price) < Number(product.price);
 
-  document.title =
-    `Checkout — ${product.name} | KAPITAN TAMBAY`;
+  document.title = `Checkout — ${product.name} | KAPITAN TAMBAY`;
 
   document.body.innerHTML = `
     <div class="kt-checkout-page">
@@ -163,9 +142,7 @@ function renderPage() {
       <header class="kt-checkout-header">
         <a class="brand" href="/">
           <span class="brand-mark">KT</span>
-          <span class="brand-name">
-            KAPITAN <b>TAMBAY</b>
-          </span>
+          <span class="brand-name">KAPITAN <b>TAMBAY</b></span>
         </a>
 
         <a href="/" class="kt-back-link">
@@ -198,10 +175,7 @@ function renderPage() {
 
         <div class="kt-checkout-layout">
 
-          <section
-            class="kt-form-card"
-            id="checkout-form-card"
-          >
+          <section class="kt-form-card" id="checkout-form-card">
 
             <form id="checkout-form">
 
@@ -247,10 +221,7 @@ function renderPage() {
                     </div>
                   </div>
 
-                  <div
-                    id="discord-action"
-                    class="kt-discord-action"
-                  ></div>
+                  <div id="discord-action" class="kt-discord-action"></div>
 
                 </div>
               </section>
@@ -264,26 +235,29 @@ function renderPage() {
                   </div>
                 </div>
 
-                <label for="payment-method">
-                  Payment method <b>*</b>
-                </label>
-
-                <select
+                <input
+                  type="hidden"
                   id="payment-method"
                   name="payment_method"
+                  value=""
                   required
                 >
-                  <option value="">
+
+                <div
+                  id="payment-method-options"
+                  class="kt-payment-tabs"
+                  role="tablist"
+                  aria-label="Choose a payment method"
+                >
+                  <p class="kt-payment-empty">
                     Loading payment methods...
-                  </option>
-                </select>
+                  </p>
+                </div>
 
                 <div
                   id="payment-instructions"
                   class="kt-payment-instructions"
-                >
-                  Select a payment method to view its instructions.
-                </div>
+                ></div>
 
                 <label for="payment-reference">
                   Payment reference
@@ -309,7 +283,6 @@ function renderPage() {
                 </div>
 
                 <label class="kt-upload-area" id="receipt-dropzone">
-
                   <input
                     id="payment-receipt"
                     type="file"
@@ -332,7 +305,6 @@ function renderPage() {
                     JPG · PNG · WEBP · PDF
                     <i>Maximum 5 MB</i>
                   </span>
-
                 </label>
 
                 <p
@@ -359,14 +331,11 @@ function renderPage() {
                     value="true"
                     required
                   >
-
                   <span>
                     I agree to the
-                    <a
-                      href="/policies/terms.html"
-                      target="_blank"
-                      rel="noopener noreferrer"
-                    >Terms of Service</a>.
+                    <a href="/policies/terms.html"
+                       target="_blank"
+                       rel="noopener noreferrer">Terms of Service</a>.
                   </span>
                 </label>
 
@@ -377,14 +346,11 @@ function renderPage() {
                     value="true"
                     required
                   >
-
                   <span>
                     I have read and accept the
-                    <a
-                      href="/policies/privacy.html"
-                      target="_blank"
-                      rel="noopener noreferrer"
-                    >Privacy Policy</a>.
+                    <a href="/policies/privacy.html"
+                       target="_blank"
+                       rel="noopener noreferrer">Privacy Policy</a>.
                   </span>
                 </label>
               </section>
@@ -401,8 +367,7 @@ function renderPage() {
                 class="kt-submit-button"
                 type="submit"
               >
-                Submit order
-                <span>↗</span>
+                Submit order <span>↗</span>
               </button>
 
               <p class="kt-secure-note">
@@ -422,45 +387,30 @@ function renderPage() {
             </div>
 
             <div class="kt-product-summary">
-
               ${
                 image
-                  ? `<img
-                      src="${escapeHTML(image)}"
-                      alt="${escapeHTML(product.name)}"
-                    >`
+                  ? `<img src="${escapeHTML(image)}"
+                      alt="${escapeHTML(product.name)}">`
                   : `<div class="kt-product-placeholder">KT</div>`
               }
 
               <div>
                 <h3>${escapeHTML(product.name)}</h3>
-
-                <p>
-                  ${escapeHTML(
-                    product.version_label || "Digital product"
-                  )}
-                </p>
-
-                <span class="kt-digital-label">
-                  DIGITAL DOWNLOAD
-                </span>
+                <p>${escapeHTML(product.version_label || "Digital product")}</p>
+                <span class="kt-digital-label">DIGITAL DOWNLOAD</span>
               </div>
-
             </div>
 
             <div class="kt-order-divider"></div>
 
             <div class="kt-price-row">
               <span>Regular price</span>
-              <strong>
-                ${money(product.price, product.currency)}
-              </strong>
+              <strong>${money(product.price, product.currency)}</strong>
             </div>
 
             ${
               hasDiscount
-                ? `
-                  <div class="kt-price-row kt-discount-row">
+                ? `<div class="kt-price-row kt-discount-row">
                     <span>Discount</span>
                     <strong>
                       −${money(
@@ -468,43 +418,27 @@ function renderPage() {
                         product.currency
                       )}
                     </strong>
-                  </div>
-                `
+                  </div>`
                 : ""
             }
 
             <div class="kt-total-row">
               <span>Total</span>
-              <strong>
-                ${money(finalPrice, product.currency)}
-              </strong>
+              <strong>${money(finalPrice, product.currency)}</strong>
             </div>
 
             <div class="kt-order-benefits">
-              <div>
-                <span>✓</span>
-                <p>Digital download after payment approval.</p>
-              </div>
-
-              <div>
-                <span>✓</span>
-                <p>No customer website account required.</p>
-              </div>
-
-              <div>
-                <span>✓</span>
-                <p>Manual payment verification.</p>
-              </div>
+              <div><span>✓</span><p>Digital download after payment approval.</p></div>
+              <div><span>✓</span><p>No customer website account required.</p></div>
+              <div><span>✓</span><p>Manual payment verification.</p></div>
             </div>
 
             ${
               product.delivery_note
-                ? `
-                  <div class="kt-delivery-note">
+                ? `<div class="kt-delivery-note">
                     <strong>Delivery information</strong>
                     <p>${escapeHTML(product.delivery_note)}</p>
-                  </div>
-                `
+                  </div>`
                 : ""
             }
 
@@ -517,18 +451,12 @@ function renderPage() {
             </div>
 
           </aside>
-
         </div>
       </main>
 
       <footer class="kt-checkout-footer">
-        <span>
-          © ${new Date().getFullYear()} KAPITAN TAMBAY
-        </span>
-
-        <span>
-          DIGITAL PRODUCTS · CREATIVE WORKFLOWS
-        </span>
+        <span>© ${new Date().getFullYear()} KAPITAN TAMBAY</span>
+        <span>DIGITAL PRODUCTS · CREATIVE WORKFLOWS</span>
       </footer>
 
     </div>
@@ -538,6 +466,8 @@ function renderPage() {
   renderPaymentMethods();
   renderDiscordState();
 }
+
+// PAYMENT METHODS
 
 function renderPaymentMethods() {
   const input = $("#payment-method");
@@ -552,9 +482,9 @@ function renderPaymentMethods() {
       Number(b.display_order || 0)
     );
 
-  if (!enabled.length) {
-    input.value = "";
+  input.value = "";
 
+  if (!enabled.length) {
     container.innerHTML = `
       <p class="kt-payment-empty">
         No payment methods are currently available.
@@ -568,23 +498,15 @@ function renderPaymentMethods() {
   container.innerHTML = enabled.map(method => `
     <button
       type="button"
-      class="kt-payment-method-option"
+      class="kt-payment-tab"
       data-payment-method-id="${escapeHTML(method.id)}"
-      aria-pressed="false"
+      aria-selected="false"
     >
-      <span class="kt-payment-option-icon">?</span>
-
-      <span class="kt-payment-option-copy">
-        <strong>${escapeHTML(method.name)}</strong>
-        <small>Pay using ${escapeHTML(method.name)}</small>
-      </span>
-
-      <span class="kt-payment-option-check" aria-hidden="true">?</span>
+      ${escapeHTML(method.name)}
     </button>
   `).join("");
 
-  input.value = "";
-  updatePaymentInstructions();
+  selectPaymentMethod(enabled[0].id);
 }
 
 function selectPaymentMethod(id) {
@@ -602,126 +524,230 @@ function selectPaymentMethod(id) {
 
   input.value = String(selected.id);
 
-  container.querySelectorAll(".kt-payment-method-option").forEach(button => {
+  container.querySelectorAll("[data-payment-method-id]").forEach(button => {
     const active =
       button.dataset.paymentMethodId === String(selected.id);
 
     button.classList.toggle("is-selected", active);
-    button.setAttribute("aria-pressed", String(active));
+    button.setAttribute("aria-selected", String(active));
   });
 
   updatePaymentInstructions();
 }
-function updatePaymentInstructions() {
-  const selectedId = $("#payment-method")?.value;
-  const container = $("#payment-instructions");
 
-  if (!container) return;
+function updatePaymentInstructions(selectedId = $("#payment-method")?.value) {
+  const instructions = $("#payment-instructions");
+  const hiddenInput = $("#payment-method");
 
-  const selected = paymentMethods.find(method =>
-    String(method.id) === String(selectedId) &&
-    method.enabled === true
+  if (!instructions) return;
+
+  const method = paymentMethods.find(item =>
+    String(item.id) === String(selectedId) &&
+    item.enabled === true
   );
 
-  if (!selected) {
-    container.innerHTML = `
+  if (!method) {
+    if (hiddenInput) hiddenInput.value = "";
+
+    instructions.innerHTML = `
       <div class="kt-payment-empty">
         <span>₱</span>
-        <p>Select a payment method to view payment instructions.</p>
+        <p>Select a payment method to view its QR code and payment details.</p>
       </div>
     `;
-
     return;
   }
 
-  const qr = selected.qr_path
-    ? publicFile("payment-method-qr", selected.qr_path)
+  if (hiddenInput) {
+    hiddenInput.value = String(method.id);
+  }
+
+  const qr = method.qr_path
+    ? publicFile("payment-method-qr", method.qr_path)
     : "";
 
-  container.innerHTML = `
-    <div class="kt-payment-detail">
+  const finalPrice = product.discount_price ?? product.price;
 
-      ${
-        qr
-          ? `
-            <div class="kt-payment-qr-wrap">
-              <img
-                class="kt-payment-qr"
-                src="${escapeHTML(qr)}"
-                alt="${escapeHTML(selected.name)} QR code"
+  instructions.innerHTML = `
+    <div class="kt-pay-panel">
+      ${qr ? `
+        <div class="kt-pay-qr-wrap">
+          <div class="kt-pay-qr-card">
+            <img
+              src="${escapeHTML(qr)}"
+              alt="${escapeHTML(method.name)} QR code"
+              loading="lazy"
+            >
+          </div>
+
+          <button
+            type="button"
+            class="kt-save-qr-btn"
+            data-download-qr="${escapeHTML(qr)}"
+            data-download-name="${escapeHTML(method.name)}"
+          >
+            <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/>
+              <polyline points="7 10 12 15 17 10"/>
+              <line x1="12" y1="15" x2="12" y2="3"/>
+            </svg>
+            <span>Save QR</span>
+          </button>
+        </div>
+      ` : ""}
+
+      <div class="kt-pay-table">
+        ${method.account_number ? `
+          <div class="kt-pay-row">
+            <span class="kt-pay-label">${escapeHTML(method.name)} number</span>
+            <div class="kt-pay-value-group">
+              <strong>${escapeHTML(method.account_number)}</strong>
+              <button
+                type="button"
+                class="kt-pay-copy"
+                data-copy-text="${escapeHTML(method.account_number)}"
               >
+                Copy
+              </button>
             </div>
-          `
-          : ""
-      }
+          </div>
+        ` : ""}
 
-      <div class="kt-payment-detail-heading">
-        <span class="kt-payment-method-dot"></span>
-        <h3>${escapeHTML(selected.name)}</h3>
+        ${method.account_name ? `
+          <div class="kt-pay-row">
+            <span class="kt-pay-label">Account name</span>
+            <div class="kt-pay-value-group">
+              <strong>${escapeHTML(method.account_name)}</strong>
+            </div>
+          </div>
+        ` : ""}
+
+        <div class="kt-pay-row">
+          <span class="kt-pay-label">Send exactly</span>
+          <div class="kt-pay-value-group">
+            <strong class="kt-pay-amount">${money(finalPrice, product.currency)}</strong>
+          </div>
+        </div>
       </div>
 
-      ${
-        selected.account_name
-          ? `
-            <div class="kt-account-detail">
-              <span>Account name</span>
-              <strong>${escapeHTML(selected.account_name)}</strong>
-            </div>
-          `
-          : ""
-      }
-
-      ${
-        selected.account_number
-          ? `
-            <div class="kt-account-detail">
-              <span>Account number</span>
-              <strong>${escapeHTML(selected.account_number)}</strong>
-            </div>
-          `
-          : ""
-      }
-
-      ${
-        selected.instructions
-          ? `
-            <p class="kt-method-note">
-              ${escapeHTML(selected.instructions).replace(/\n/g, "<br>")}
-            </p>
-          `
-          : ""
-      }
-
+      ${method.instructions ? `
+        <p class="kt-pay-note">
+          ${escapeHTML(method.instructions).replace(/\n/g, "<br>")}
+        </p>
+      ` : ""}
     </div>
   `;
 }
 
-/*
- * This renderer is intentionally idempotent.
- * It replaces one action area instead of appending new connected
- * account elements every time Supabase reports an auth change.
- */
+// CLIPBOARD AND QR DOWNLOAD
+
+async function copyPaymentText(value, button) {
+  if (!value || !button) return;
+
+  const originalText = button.textContent;
+
+  try {
+    if (navigator.clipboard && window.isSecureContext) {
+      await navigator.clipboard.writeText(value);
+    } else {
+      const textarea = document.createElement("textarea");
+      textarea.value = value;
+      textarea.style.position = "fixed";
+      textarea.style.opacity = "0";
+
+      document.body.appendChild(textarea);
+      textarea.select();
+
+      const copied = document.execCommand("copy");
+      textarea.remove();
+
+      if (!copied) {
+        throw new Error("Clipboard copy failed.");
+      }
+    }
+
+    button.textContent = "Copied!";
+  } catch (error) {
+    console.error("Copy failed:", error);
+    button.textContent = "Failed";
+  }
+
+  setTimeout(() => {
+    if (button.isConnected) {
+      button.textContent = originalText;
+    }
+  }, 1500);
+}
+
+async function downloadPaymentQR(button) {
+  const url = button.dataset.downloadQr;
+  const name = button.dataset.downloadName || "payment";
+  const originalHTML = button.innerHTML;
+
+  if (!url) return;
+
+  button.disabled = true;
+  button.textContent = "Saving...";
+
+  try {
+    const response = await fetch(url);
+
+    if (!response.ok) {
+      throw new Error("Unable to download QR code.");
+    }
+
+    const blob = await response.blob();
+    const objectUrl = URL.createObjectURL(blob);
+
+    const extension = blob.type === "image/png"
+      ? "png"
+      : blob.type === "image/jpeg"
+        ? "jpg"
+        : blob.type === "image/webp"
+          ? "webp"
+          : "png";
+
+    const link = document.createElement("a");
+    link.href = objectUrl;
+    link.download = `${name.replace(/[^a-z0-9-_]/gi, "-")}-QR.${extension}`;
+
+    document.body.appendChild(link);
+    link.click();
+    link.remove();
+
+    setTimeout(() => URL.revokeObjectURL(objectUrl), 1500);
+
+    button.textContent = "Saved!";
+  } catch (error) {
+    console.error("QR download failed:", error);
+    button.textContent = "Failed";
+    window.open(url, "_blank", "noopener,noreferrer");
+  }
+
+  setTimeout(() => {
+    if (button.isConnected) {
+      button.disabled = false;
+      button.innerHTML = originalHTML;
+    }
+  }, 1800);
+}
+
+// DISCORD
+
 function renderDiscordState() {
   const action = $("#discord-action");
   const status = $("#discord-status");
 
   if (!action || !status) return;
 
-  const identity = getDiscordIdentity();
-
-  if (identity) {
+  if (getDiscordIdentity()) {
     action.innerHTML = `
       <div class="kt-discord-connected">
-
         <div class="kt-discord-connected-account">
           <span class="kt-discord-connected-check">✓</span>
-
           <div>
             <strong>${escapeHTML(discordUsername())}</strong>
-            <small>
-              <i></i>
-              Connected
-            </small>
+            <small><i></i> Connected</small>
           </div>
         </div>
 
@@ -729,18 +755,12 @@ function renderDiscordState() {
           type="button"
           class="kt-discord-disconnect"
           data-discord-disconnect
-        >
-          Disconnect
-        </button>
-
+        >Disconnect</button>
       </div>
     `;
 
-    status.textContent =
-      "Your Discord account is connected.";
-
+    status.textContent = "Your Discord account is connected.";
     status.classList.add("is-connected");
-
     return;
   }
 
@@ -750,8 +770,7 @@ function renderDiscordState() {
       id="discord-button"
       class="kt-discord-button"
     >
-      ${discordLogo()}
-      Connect Discord
+      ${discordLogo()} Connect Discord
     </button>
   `;
 
@@ -765,10 +784,7 @@ async function startDiscordSignIn(button) {
   const status = $("#discord-status");
 
   if (!supabase) {
-    if (status) {
-      status.textContent = "Discord sign-in is not configured.";
-    }
-
+    if (status) status.textContent = "Discord sign-in is not configured.";
     return;
   }
 
@@ -778,14 +794,9 @@ async function startDiscordSignIn(button) {
   }
 
   button.disabled = true;
-  button.innerHTML = `
-    ${discordLogo()}
-    Connecting...
-  `;
+  button.innerHTML = `${discordLogo()} Connecting...`;
 
-  if (status) {
-    status.textContent = "Opening Discord authorization...";
-  }
+  if (status) status.textContent = "Opening Discord authorization...";
 
   const redirectTo =
     `${window.location.origin}/checkout?slug=${encodeURIComponent(product.slug)}`;
@@ -802,8 +813,7 @@ async function startDiscordSignIn(button) {
     console.error("Discord OAuth failed:", error);
 
     if (status) {
-      status.textContent =
-        error.message || "Unable to connect Discord.";
+      status.textContent = error.message || "Unable to connect Discord.";
     }
 
     renderDiscordState();
@@ -819,15 +829,11 @@ async function disconnectDiscord(button) {
   const status = $("#discord-status");
 
   try {
-    const { error } = await supabase.auth.signOut({
-      scope: "local"
-    });
-
+    const { error } = await supabase.auth.signOut({ scope: "local" });
     if (error) throw error;
 
     discordSession = null;
     renderDiscordState();
-
   } catch (error) {
     console.error("Discord disconnect failed:", error);
 
@@ -835,36 +841,46 @@ async function disconnectDiscord(button) {
     button.textContent = "Disconnect";
 
     if (status) {
-      status.textContent =
-        error.message || "Unable to disconnect Discord.";
+      status.textContent = error.message || "Unable to disconnect Discord.";
     }
   }
 }
+
+// FORM EVENTS
 
 function bindEvents() {
   const form = $("#checkout-form");
   const discordCard = $("#discord-card");
   const receiptInput = $("#payment-receipt");
   const dropzone = $("#receipt-dropzone");
+  const paymentOptions = $("#payment-method-options");
 
-  $("#payment-method")?.addEventListener(
-    "change",
-    updatePaymentInstructions
-  );
+  paymentOptions?.addEventListener("click", event => {
+    const button = event.target.closest("[data-payment-method-id]");
+    if (!button) return;
+
+    selectPaymentMethod(button.dataset.paymentMethodId);
+  });
+
+  $("#checkout-form")?.addEventListener("click", event => {
+    const copyButton = event.target.closest("[data-copy-text]");
+    const downloadButton = event.target.closest("[data-download-qr]");
+
+    if (copyButton) {
+      copyPaymentText(copyButton.dataset.copyText, copyButton);
+    }
+
+    if (downloadButton) {
+      downloadPaymentQR(downloadButton);
+    }
+  });
 
   discordCard?.addEventListener("click", event => {
     const connectButton = event.target.closest("#discord-button");
-    const disconnectButton = event.target.closest(
-      "[data-discord-disconnect]"
-    );
+    const disconnectButton = event.target.closest("[data-discord-disconnect]");
 
-    if (connectButton) {
-      startDiscordSignIn(connectButton);
-    }
-
-    if (disconnectButton) {
-      disconnectDiscord(disconnectButton);
-    }
+    if (connectButton) startDiscordSignIn(connectButton);
+    if (disconnectButton) disconnectDiscord(disconnectButton);
   });
 
   receiptInput?.addEventListener("change", () => {
@@ -887,7 +903,6 @@ function bindEvents() {
     dropzone.classList.remove("is-dragging");
 
     const file = event.dataTransfer?.files?.[0];
-
     if (!file || !receiptInput) return;
 
     const transfer = new DataTransfer();
@@ -914,7 +929,7 @@ function setReceiptFile(file) {
 
   error.hidden = true;
   error.textContent = "";
-  dropzone.classList.remove("has-error");
+  dropzone.classList.remove("has-error", "has-file");
 
   if (!file) {
     name.textContent = "Choose your receipt";
@@ -933,13 +948,9 @@ function setReceiptFile(file) {
     input.value = "";
     name.textContent = "Choose your receipt";
     help.textContent = "Drag and drop or click to browse";
-
-    error.textContent =
-      "Please select a JPG, PNG, WEBP, or PDF file.";
-
+    error.textContent = "Please select a JPG, PNG, WEBP, or PDF file.";
     error.hidden = false;
     dropzone.classList.add("has-error");
-
     return;
   }
 
@@ -947,13 +958,9 @@ function setReceiptFile(file) {
     input.value = "";
     name.textContent = "Choose your receipt";
     help.textContent = "Drag and drop or click to browse";
-
-    error.textContent =
-      "Your receipt must be between 1 byte and 5 MB.";
-
+    error.textContent = "Your receipt must be between 1 byte and 5 MB.";
     error.hidden = false;
     dropzone.classList.add("has-error");
-
     return;
   }
 
@@ -963,6 +970,8 @@ function setReceiptFile(file) {
 
   dropzone.classList.add("has-file");
 }
+
+// ORDER SUBMISSION
 
 async function submitOrder(form) {
   const status = $("#checkout-status");
@@ -990,7 +999,6 @@ async function submitOrder(form) {
   ) {
     status.textContent =
       "Please upload a valid JPG, PNG, WEBP, or PDF receipt up to 5 MB.";
-
     return;
   }
 
@@ -1000,9 +1008,7 @@ async function submitOrder(form) {
   );
 
   if (!selectedMethod) {
-    status.textContent =
-      "Please choose an available payment method.";
-
+    status.textContent = "Please choose an available payment method.";
     return;
   }
 
@@ -1012,26 +1018,17 @@ async function submitOrder(form) {
   }
 
   button.disabled = true;
-  button.innerHTML = "Submitting order...";
-
-  status.textContent =
-    "Submitting your order. Please wait.";
+  button.textContent = "Submitting order...";
+  status.textContent = "Submitting your order. Please wait.";
 
   try {
     const formData = new FormData(form);
-
     formData.set("product_slug", product.slug);
 
-    const headers = {
-      apikey: SUPABASE_KEY
-    };
+    const headers = { apikey: SUPABASE_KEY };
 
-    if (
-      getDiscordIdentity() &&
-      discordSession?.access_token
-    ) {
-      headers.Authorization =
-        `Bearer ${discordSession.access_token}`;
+    if (getDiscordIdentity() && discordSession?.access_token) {
+      headers.Authorization = `Bearer ${discordSession.access_token}`;
     }
 
     const response = await fetch(
@@ -1047,14 +1044,11 @@ async function submitOrder(form) {
 
     if (!response.ok || !result.success) {
       throw new Error(
-        result.error ||
-        result.message ||
-        "Unable to submit your order."
+        result.error || result.message || "Unable to submit your order."
       );
     }
 
     showSuccess(result.order_reference);
-
   } catch (error) {
     console.error("Checkout submission failed:", error);
 
@@ -1062,27 +1056,20 @@ async function submitOrder(form) {
       error.message || "Something went wrong. Please try again.";
 
     button.disabled = false;
-    button.innerHTML = `
-      Submit order
-      <span>↗</span>
-    `;
+    button.innerHTML = `Submit order <span>↗</span>`;
   }
 }
 
 function showSuccess(reference) {
   const card = $("#checkout-form-card");
-
   if (!card) return;
 
   const safeReference = String(reference || "ORDER RECEIVED");
 
   card.innerHTML = `
     <div class="kt-success">
-
       <div class="kt-success-icon">✓</div>
-
       <p class="eyebrow">ORDER SUBMITTED</p>
-
       <h2>Your order is under review.</h2>
 
       <p>
@@ -1092,13 +1079,9 @@ function showSuccess(reference) {
 
       <div class="kt-reference">
         <span>YOUR ORDER REFERENCE</span>
-
         <strong>${escapeHTML(safeReference)}</strong>
 
-        <button
-          type="button"
-          id="copy-reference"
-        >
+        <button type="button" id="copy-reference">
           Copy reference
         </button>
       </div>
@@ -1109,24 +1092,19 @@ function showSuccess(reference) {
       </p>
 
       <a href="/" class="kt-submit-button">
-        Back to store
-        <span>↗</span>
+        Back to store <span>↗</span>
       </a>
-
     </div>
   `;
 
   $("#copy-reference")?.addEventListener("click", async event => {
     const button = event.currentTarget;
 
-    try {
-      await navigator.clipboard.writeText(safeReference);
-      button.textContent = "Copied!";
-    } catch {
-      button.textContent = safeReference;
-    }
+    await copyPaymentText(safeReference, button);
   });
 }
+
+// INITIALIZATION
 
 async function initialize() {
   if (!SUPABASE_URL || !SUPABASE_KEY || !supabase) {
@@ -1134,20 +1112,16 @@ async function initialize() {
       "Store configuration is missing.",
       "Please check the storefront Supabase environment variables."
     );
-
     return;
   }
 
-  const slug = new URLSearchParams(
-    window.location.search
-  ).get("slug");
+  const slug = new URLSearchParams(window.location.search).get("slug");
 
   if (!slug || !/^[a-z0-9-]{2,80}$/i.test(slug)) {
     renderFatal(
       "No product selected.",
       "Return to the store and select a product before checking out."
     );
-
     return;
   }
 
@@ -1156,10 +1130,7 @@ async function initialize() {
       api(
         `products?select=*&slug=eq.${encodeURIComponent(slug)}&is_active=eq.true&limit=1`
       ),
-
-      api(
-        "site_settings?select=value&key=eq.payment_methods"
-      )
+      api("site_settings?select=value&key=eq.payment_methods")
     ]);
 
     product = products[0];
@@ -1172,8 +1143,7 @@ async function initialize() {
       ? settings[0].value
       : [];
 
-    const { data, error } =
-      await supabase.auth.getSession();
+    const { data, error } = await supabase.auth.getSession();
 
     if (error) {
       console.error("Discord session error:", error);
@@ -1187,7 +1157,6 @@ async function initialize() {
       discordSession = session;
       renderDiscordState();
     });
-
   } catch (error) {
     console.error("Checkout initialization failed:", error);
 
