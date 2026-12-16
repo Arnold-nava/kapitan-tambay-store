@@ -2,6 +2,7 @@
 import "./styles/main.css";
 import "./styles/login.css";
 import "./styles/dashboard.css";
+import "./styles/payment-methods.css";
 
 import { getCurrentAdmin, onAuthChange } from "./services/auth.service.js";
 import { renderLogin } from "./pages/login.js";
@@ -12,7 +13,6 @@ const app = document.querySelector("#app");
 let currentUser = null;
 let authSubscription = null;
 let renderVersion = 0;
-
 
 function showLoading() {
   app.innerHTML = `
@@ -37,10 +37,8 @@ function showLoading() {
   `;
 }
 
-
 async function render() {
   const version = ++renderVersion;
-
   showLoading();
 
   try {
@@ -60,7 +58,6 @@ async function render() {
     if (version !== renderVersion) return;
 
     console.error("Admin initialization failed:", error);
-
     app.textContent = "Unable to load the admin dashboard. Please refresh.";
   }
 }
