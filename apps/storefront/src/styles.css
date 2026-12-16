@@ -3107,3 +3107,46 @@ p {
     font-size: 32px;
   }
 }
+
+
+.purchase-discord-button {
+  width: 100%;
+  min-height: 46px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  padding: 12px 16px;
+  border: 1px solid rgba(88, 101, 242, 0.35);
+  border-radius: 10px;
+  background: #5865f2;
+  color: #fff;
+  font: inherit;
+  font-weight: 700;
+  cursor: pointer;
+  transition: background 160ms ease, transform 160ms ease;
+}
+
+.purchase-discord-button:hover:not(:disabled) {
+  background: #4752c4;
+  transform: translateY(-1px);
+}
+
+.purchase-discord-button:disabled {
+  opacity: 0.75;
+  cursor: not-allowed;
+}
+
+.purchase-discord-button svg,
+.discord-connect-button svg {
+  width: 20px;
+  height: 20px;
+  flex: 0 0 20px;
+}
+
+.purchase-discord-status {
+  margin: 9px 0 0;
+  color: var(--text-muted, #888);
+  font-size: 12px;
+  line-height: 1.5;
+}

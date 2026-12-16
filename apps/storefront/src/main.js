@@ -13,8 +13,6 @@ const sampleTrack = $("#sample-track");
 const detailSection = $("#product-detail");
 const detailContent = $("#product-detail-content");
 
-const DISCORD_START_URL = "https://kaltstein.shop/api/store/discord/start";
-
 const supabaseAuth = SUPABASE_URL && SUPABASE_KEY
   ? createClient(SUPABASE_URL, SUPABASE_KEY, {
       auth: {
@@ -95,44 +93,71 @@ async function api(path) {
 
 // DISCORD AUTH
 
+function discordLogo() {
+  return `
+    <svg viewBox="0 0 24 24" aria-hidden="true">
+      <path fill="currentColor"
+        d="M19.7 5.3A18.7 18.7 0 0 0 15.1 4l-.6 1.2a17 17 0 0 0-5 0L8.9 4a18.7 18.7 0 0 0-4.6 1.3C1.4 9.5.6 13.6 1 17.7a18.8 18.8 0 0 0 5.7 2.9l1.2-2a12 12 0 0 1-1.9-.9l.5-.4a13.4 13.4 0 0 0 13 0l.5.4a12 12 0 0 1-1.9.9l1.2 2a18.8 18.8 0 0 0 5.7-2.9c.5-4.8-.8-8.8-3.3-12.4ZM8.5 15.2c-1 0-1.8-.9-1.8-2s.8-2 1.8-2 1.8.9 1.8 2-.8 2-1.8 2Zm7 0c-1 0-1.8-.9-1.8-2s.8-2 1.8-2 1.8.9 1.8 2-.8 2-1.8 2Z"/>
+    </svg>
+  `;
+}
+
+function discordUsername() {
+  const identity = getDiscordIdentity();
+  const metadata = identity?.identity_data || {};
+
+  return (
+    metadata.username ||
+    metadata.user_name ||
+    metadata.full_name ||
+    metadata.name ||
+    "Discord account"
+  );
+}
+
 function renderDiscordConnectionState() {
   const button = $("#discord-connect-button");
   const status = $("#discord-connect-status");
 
+  if (button && status) {
+    const identity = getDiscordIdentity();
+
+    if (identity) {
+      button.disabled = true;
+      button.innerHTML = `✓ Signed in as ${escapeHTML(discordUsername())}`;
+
+      status.textContent =
+        "Your Discord account is connected to this checkout.";
+
+      status.classList.add("is-connected");
+    } else {
+      button.disabled = false;
+      button.innerHTML = `${discordLogo()} Sign in with Discord`;
+
+      status.textContent =
+        "Optional. Connect your Discord account before placing your order.";
+
+      status.classList.remove("is-connected");
+    }
+  }
+
+  renderPurchaseDiscordState();
+}
+
+function renderPurchaseDiscordState() {
+  const button = $("#purchase-discord-connect-button");
+  const status = $("#purchase-discord-status");
+
   if (!button || !status) return;
 
-  const identity = getDiscordIdentity();
-  const metadata = identity?.identity_data || {};
-
-  if (identity) {
-    const username =
-      metadata.username ||
-      metadata.user_name ||
-      metadata.full_name ||
-      metadata.name ||
-      "Discord account";
-
+  if (getDiscordIdentity()) {
     button.disabled = true;
-    button.innerHTML = `✓ Signed in as ${escapeHTML(username)}`;
-
-    status.textContent =
-      "Your Discord account is connected to this checkout.";
-
-    status.classList.add("is-connected");
+    button.innerHTML = `✓ Connected as ${escapeHTML(discordUsername())}`;
+    status.textContent = "Your Discord account is connected.";
   } else {
     button.disabled = false;
-    button.innerHTML = `
-      <svg viewBox="0 0 24 24" aria-hidden="true">
-        <path fill="currentColor"
-          d="M19.7 5.3A18.7 18.7 0 0 0 15.1 4l-.6 1.2a17 17 0 0 0-5 0L8.9 4a18.7 18.7 0 0 0-4.6 1.3C1.4 9.5.6 13.6 1 17.7a18.8 18.8 0 0 0 5.7 2.9l1.2-2a12 12 0 0 1-1.9-.9l.5-.4a13.4 13.4 0 0 0 13 0l.5.4a12 12 0 0 1-1.9.9l1.2 2a18.8 18.8 0 0 0 5.7-2.9c.5-4.8-.8-8.8-3.3-12.4ZM8.5 15.2c-1 0-1.8-.9-1.8-2s.8-2 1.8-2 1.8.9 1.8 2-.8 2-1.8 2Zm7 0c-1 0-1.8-.9-1.8-2s.8-2 1.8-2 1.8.9 1.8 2-.8 2-1.8 2Z"/>
-      </svg>
-      Sign in with Discord
-    `;
-
-    status.textContent =
-      "Optional. Connect your Discord account before placing your order.";
-
-    status.classList.remove("is-connected");
+    button.innerHTML = `${discordLogo()} Continue with Discord`;
+    status.textContent = "Connect your Discord account.";
   }
 }
 
@@ -161,8 +186,15 @@ async function startDiscordSignIn(button, status) {
     return;
   }
 
+  if (getDiscordIdentity()) {
+    if (status) {
+      status.textContent = "Your Discord account is already connected.";
+    }
+    return;
+  }
+
   button.disabled = true;
-  button.textContent = "Connecting...";
+  button.innerHTML = `${discordLogo()} Connecting...`;
 
   if (status) {
     status.textContent = "Opening Discord authorization...";
@@ -184,7 +216,7 @@ async function startDiscordSignIn(button, status) {
     }
 
     button.disabled = false;
-    button.innerHTML = "Sign in with Discord";
+    button.innerHTML = `${discordLogo()} Continue with Discord`;
   }
 }
 
@@ -578,7 +610,7 @@ function renderCheckout(product) {
             type="button"
             id="discord-connect-button"
             class="discord-connect-button">
-            Sign in with Discord
+            ${discordLogo()} Sign in with Discord
           </button>
 
           <p id="discord-connect-status" class="discord-connect-status">
@@ -920,16 +952,24 @@ function renderProductDetails(product) {
         </button>
 
         <p class="purchase-delivery-copy">
-          No account needed. Pay by GCash, Maya, BPI or Binance,
-          upload your receipt, and we email you a download link
-          once it's confirmed.
+          No account needed. Pay using an available payment method,
+          upload your receipt, and receive your download link
+          after payment confirmation.
         </p>
 
         <div class="purchase-discord">
-          <p><strong>In our Discord server?</strong> Members get 60% off.</p>
-          <a href="${DISCORD_START_URL}">
-            Continue with Discord <span>↗</span>
-          </a>
+          <p><strong>Have a Discord account?</strong></p>
+
+          <button
+            type="button"
+            id="purchase-discord-connect-button"
+            class="purchase-discord-button">
+            ${discordLogo()} Continue with Discord
+          </button>
+
+          <p id="purchase-discord-status" class="purchase-discord-status">
+            Connect your Discord account.
+          </p>
         </div>
 
         <div class="purchase-includes">
@@ -970,6 +1010,7 @@ function renderProductDetails(product) {
   `;
 
   bindSampleVideos(detailContent);
+  renderDiscordConnectionState();
 
   const detailSampleTrack = $("#detail-sample-track");
 
@@ -979,6 +1020,13 @@ function renderProductDetails(product) {
 
   $("#detail-sample-next")?.addEventListener("click", () => {
     detailSampleTrack?.scrollBy({ left: 220, behavior: "smooth" });
+  });
+
+  $("#purchase-discord-connect-button")?.addEventListener("click", event => {
+    startDiscordSignIn(
+      event.currentTarget,
+      $("#purchase-discord-status")
+    );
   });
 
   $("#detail-buy-now")?.addEventListener("click", () => {
