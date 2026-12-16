@@ -1,5 +1,6 @@
 
 import "./styles.css";
+import { createClient } from "@supabase/supabase-js";
 
 const $ = (selector, root = document) => root.querySelector(selector);
 const $$ = (selector, root = document) => [...root.querySelectorAll(selector)];
@@ -11,6 +12,59 @@ const productGrid = $("#product-grid");
 const sampleTrack = $("#sample-track");
 const detailSection = $("#product-detail");
 const detailContent = $("#product-detail-content");
+
+const supabaseAuth = createClient(SUPABASE_URL, SUPABASE_KEY, {
+  auth: {
+    persistSession: true,
+    autoRefreshToken: true,
+    detectSessionInUrl: true,
+    flowType: "pkce"
+  }
+});
+
+let discordSession = null;
+
+function getDiscordIdentity(session = discordSession) {
+  return session?.user?.identities?.find(
+    identity => identity.provider === "discord"
+  ) || null;
+}
+
+function renderDiscordConnectionState() {
+  const button = $("#discord-connect-button");
+  const status = $("#discord-connect-status");
+
+  if (!button || !status) return;
+
+  const identity = getDiscordIdentity();
+
+  if (identity) {
+    button.disabled = true;
+    button.textContent = "✓ Discord connected";
+    status.textContent = "Your Discord account is linked to this checkout.";
+    status.classList.add("is-connected");
+  } else {
+    button.disabled = false;
+    button.textContent = "Connect Discord";
+    status.textContent = "Connect your Discord account for Discord delivery.";
+    status.classList.remove("is-connected");
+  }
+}
+
+async function initializeDiscordAuth() {
+  const { data, error } = await supabaseAuth.auth.getSession();
+
+  if (error) {
+    console.error("Discord session error:", error);
+  }
+
+  discordSession = data?.session || null;
+
+  supabaseAuth.auth.onAuthStateChange((_event, session) => {
+    discordSession = session;
+    renderDiscordConnectionState();
+  });
+}
 
 let products = [];
 let samples = [];
@@ -86,6 +140,36 @@ function renderPaymentMethodOptions() {
 
   updatePaymentInstructions();
 }
+
+renderDiscordConnectionState();
+
+$("#discord-connect-button")?.addEventListener("click", async () => {
+  const button = $("#discord-connect-button");
+  const status = $("#discord-connect-status");
+
+  if (!supabaseAuth) return;
+
+  button.disabled = true;
+  button.textContent = "Connecting...";
+
+  status.textContent = "Opening Discord authorization...";
+
+  const { error } = await supabaseAuth.auth.signInWithOAuth({
+    provider: "discord",
+    options: {
+      redirectTo: window.location.href,
+      scopes: "identify"
+    }
+  });
+
+  if (error) {
+    console.error("Discord OAuth error:", error);
+
+    status.textContent = error.message || "Unable to connect Discord.";
+    button.disabled = false;
+    button.textContent = "Connect Discord";
+  }
+});
 
 function updatePaymentInstructions() {
   const selectedId = $("#payment-method")?.value;
@@ -425,11 +509,24 @@ function renderCheckout(product) {
           autocomplete="email"
           required>
 
-        <div class="discord-note">
-          <strong>Discord connection</strong>
-          <p>
-            Discord linking is optional and is not available in this checkout
-            yet. Your email remains the main delivery address.
+        <div class="discord-connect-card">
+          <div class="discord-connect-heading">
+            <span class="discord-connect-icon">D</span>
+            <div>
+              <strong>Connect your Discord</strong>
+              <small>For Discord access after payment approval.</small>
+            </div>
+          </div>
+
+          <button
+            type="button"
+            id="discord-connect-button"
+            class="discord-connect-button">
+            Connect Discord
+          </button>
+
+          <p id="discord-connect-status" class="discord-connect-status">
+            Connect your Discord account for Discord delivery.
           </p>
         </div>
 
@@ -586,8 +683,11 @@ async function submitOrder(form) {
       {
         method: "POST",
         headers: {
-          apikey: SUPABASE_KEY
-        },
+        apikey: SUPABASE_KEY,
+        ...(getDiscordIdentity()
+          ? { Authorization: `Bearer ${discordSession.access_token}` }
+          : {})
+      },
         body: formData
       }
     );
@@ -802,6 +902,7 @@ function openProduct(product) {
   renderProductDetails(product);
 }
 
+
 function closeProductDetails() {
   detailSection.hidden = true;
 
@@ -983,4 +1084,10 @@ if (year) {
   year.textContent = new Date().getFullYear();
 }
 
-loadStorefront();
+initializeDiscordAuth()
+  .catch(error => {
+    console.error("Discord initialization failed:", error);
+  })
+  .finally(() => {
+    loadStorefront();
+  });

@@ -35,6 +35,19 @@ export function renderReviewModal(order) {
         </div>
 
         <div class="modal-details">
+                <div class="detail-item">
+        <span>Discord connection</span>
+        <strong>
+            ${
+            customer.discord_user_id
+                ? `Connected${customer.discord_username
+                    ? ` — ${escapeHTML(customer.discord_username)}`
+                    : ""}`
+                : "Not connected"
+            }
+        </strong>
+        </div>
+
           <div class="detail-item">
             <span>Customer email</span>
             <strong>${email}</strong>
