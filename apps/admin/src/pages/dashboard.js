@@ -231,31 +231,26 @@ export async function renderDashboard(app, user) {
   }
 
   function openReview(orderId) {
-   const order = orders.find(
-  (item) => item.id === button.dataset.reviewOrder
-);
+  const order = orders.find((item) => item.id === orderId);
+  if (!order) return;
 
-if (order) {
   modalContainer.innerHTML = renderReviewModal(order);
+
+  const backdrop = modalContainer.querySelector("#review-modal-backdrop");
+  const closeButton = modalContainer.querySelector("#review-modal-close");
+
+  closeButton.addEventListener("click", closeReview);
+
+  backdrop.addEventListener("click", (event) => {
+    if (event.target === backdrop) closeReview();
+  });
+
+  modalContainer.querySelectorAll("[data-review-action]").forEach((button) => {
+    button.addEventListener("click", async () => {
+      await submitReview(order.id, button.dataset.reviewAction);
+    });
+  });
 }
-
-    modalContainer.innerHTML = renderReviewModal(order);
-
-    const backdrop = modalContainer.querySelector("#review-modal-backdrop");
-    const closeButton = modalContainer.querySelector("#review-modal-close");
-
-    closeButton.addEventListener("click", closeReview);
-
-    backdrop.addEventListener("click", (event) => {
-      if (event.target === backdrop) closeReview();
-    });
-
-    modalContainer.querySelectorAll("[data-review-action]").forEach((button) => {
-      button.addEventListener("click", async () => {
-        await submitReview(order.id, button.dataset.reviewAction);
-      });
-    });
-  }
 
   function closeReview() {
     modalContainer.innerHTML = "";
