@@ -1,6 +1,8 @@
 import "../../styles/storefront.css";
 import "../../styles/checkout.css";
 import { createClient } from "@supabase/supabase-js";
+import { toast } from "../../toast.js";
+import { rememberOrder } from "../order/recent-orders.js";
 
 const $ = (selector, root = document) => root.querySelector(selector);
 
@@ -811,6 +813,7 @@ async function startDiscordSignIn(button) {
 
   if (error) {
     console.error("Discord OAuth failed:", error);
+    toast("Could not connect Discord. Please try again.");
 
     if (status) {
       status.textContent = error.message || "Unable to connect Discord.";
@@ -834,8 +837,10 @@ async function disconnectDiscord(button) {
 
     discordSession = null;
     renderDiscordState();
+    toast("Discord disconnected.", "success");
   } catch (error) {
     console.error("Discord disconnect failed:", error);
+    toast("Could not disconnect Discord. Please try again.");
 
     button.disabled = false;
     button.textContent = "Disconnect";
@@ -1019,7 +1024,7 @@ async function submitOrder(form) {
 
   button.disabled = true;
   button.textContent = "Submitting order...";
-  status.textContent = "Submitting your order. Please wait.";
+  status.textContent = "";
 
   try {
     const formData = new FormData(form);
@@ -1048,6 +1053,7 @@ async function submitOrder(form) {
       );
     }
 
+    rememberOrder(result.order_reference, product.name);
     showSuccess(result.order_reference);
   } catch (error) {
     console.error("Checkout submission failed:", error);
@@ -1087,12 +1093,13 @@ function showSuccess(reference) {
       </div>
 
       <p class="kt-success-note">
-        Keep this reference. Your download will be delivered
-        after your payment has been approved.
+        Keep this reference. We'll email your download after your payment
+        is approved. You can check the status any time with this reference
+        and your email address.
       </p>
 
-      <a href="/" class="kt-submit-button">
-        Back to store <span>↗</span>
+      <a href="/order" class="kt-submit-button">
+        Track your order <span>↗</span>
       </a>
     </div>
   `;

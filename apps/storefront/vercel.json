@@ -7,6 +7,14 @@
     {
       "source": "/checkout/",
       "destination": "/index.html"
+    },
+    {
+      "source": "/order",
+      "destination": "/index.html"
+    },
+    {
+      "source": "/order/",
+      "destination": "/index.html"
     }
   ]
 }

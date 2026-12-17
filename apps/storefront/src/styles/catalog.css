@@ -1,0 +1,377 @@
+/* PRODUCT CARDS, SAMPLES LAYOUT AND MOBILE BUY BAR */
+
+.split-section {
+  display: grid;
+  gap: 32px;
+}
+
+.split-section .section-heading {
+  flex-direction: column;
+  align-items: flex-start;
+  justify-content: flex-start;
+  margin-bottom: 0;
+}
+
+.split-section > * {
+  min-width: 0;
+}
+
+@media (min-width: 1000px) {
+  .split-section {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 2.2fr);
+    gap: 48px;
+  }
+}
+
+.section {
+  padding-block: clamp(56px, 7vw, 84px);
+}
+
+.product-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 290px), 1fr));
+  gap: 20px;
+}
+
+.product-card {
+  position: relative;
+  display: flex;
+  overflow: hidden;
+  flex-direction: column;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-md);
+  background: var(--surface);
+  transition: border-color .2s ease;
+}
+
+.product-card:hover {
+  border-color: var(--line-strong);
+}
+
+.product-card-image {
+  position: relative;
+  aspect-ratio: 16 / 9;
+  background: #14243a;
+}
+
+.product-card-image img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.product-card-image .dynamic-product-placeholder {
+  height: 100%;
+  min-height: 0;
+}
+
+.product-card-featured {
+  position: absolute;
+  right: 10px;
+  bottom: 10px;
+  padding: 4px 9px;
+  border-radius: 6px;
+  background: var(--orange);
+  color: #1b0d03;
+  font-size: 12px;
+  font-weight: 700;
+}
+
+.product-card-body {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  padding: 18px;
+}
+
+.product-card-body h3 {
+  margin: 0;
+  color: #f4f7fc;
+  font-size: 18px;
+  letter-spacing: -.3px;
+}
+
+.product-card-body > p {
+  display: -webkit-box;
+  overflow: hidden;
+  margin: 8px 0 18px;
+  color: var(--muted);
+  font-size: 13px;
+  line-height: 1.6;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 3;
+  line-clamp: 3;
+}
+
+.product-card-footer {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  margin-top: auto;
+}
+
+.product-card-price {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+}
+
+.product-card-price strong {
+  color: #fff;
+  font-family: "Space Grotesk", sans-serif;
+  font-size: 22px;
+}
+
+.product-card-price s {
+  color: var(--muted);
+  font-size: 13px;
+}
+
+.product-card-link {
+  min-height: 42px;
+  font-size: 13px;
+}
+
+.product-card-link,
+.product-card-link:hover {
+  /* A transform here would shrink the ::after area to the button and flicker. */
+  transform: none;
+}
+
+/* The whole card opens the details page. */
+.product-card-link::after {
+  position: absolute;
+  inset: 0;
+  content: "";
+}
+
+.product-card:has(.product-card-link:focus-visible) {
+  outline: 2px solid var(--orange-light);
+  outline-offset: 3px;
+}
+
+/* SAMPLES */
+
+.split-section .sample-controls {
+  width: auto;
+  flex-wrap: wrap;
+  justify-content: flex-start;
+}
+
+.sample-count {
+  color: var(--muted);
+  font-size: 13px;
+}
+
+.sample-track {
+  grid-auto-columns: clamp(176px, 52vw, 230px);
+}
+
+.sample-frame {
+  max-height: none;
+  aspect-ratio: 9 / 16;
+}
+
+.sample-caption b {
+  font-size: 13px;
+}
+
+.sample-caption span {
+  color: var(--muted);
+}
+
+/* LINKS INSIDE TEXT */
+
+.faq-list details a,
+.purchase-support a {
+  color: var(--orange-light);
+  text-decoration: underline;
+}
+
+.community-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+
+.btn-outline-light {
+  border-color: rgba(255, 255, 255, .6);
+  color: #fff;
+}
+
+.btn-outline-light:hover {
+  background: rgba(255, 255, 255, .14);
+}
+
+/* The purchase panel sits below long content on small screens. */
+
+.mobile-buy-bar {
+  display: none;
+}
+
+@media (max-width: 800px) {
+  .mobile-buy-bar {
+    position: sticky;
+    z-index: 40;
+    bottom: 0;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 16px;
+    margin-top: 24px;
+    padding: 12px 0 calc(12px + env(safe-area-inset-bottom));
+    background: #0d1523;
+    /* Extends the bar to the screen edges without adding sideways scroll. */
+    box-shadow: 0 0 0 100vmax #0d1523;
+    clip-path: inset(0 -100vmax);
+  }
+
+  .mobile-buy-bar strong {
+    color: #fff;
+    font-family: "Space Grotesk", sans-serif;
+    font-size: 22px;
+  }
+
+  .mobile-buy-bar .btn {
+    flex: 0 1 220px;
+  }
+}
+
+/* SKELETONS */
+
+.skeleton {
+  border-radius: 8px;
+  background: linear-gradient(90deg, #16243a 25%, #223552 50%, #16243a 75%);
+  background-size: 200% 100%;
+  animation: skeleton-shimmer 1.4s linear infinite;
+}
+
+@keyframes skeleton-shimmer {
+  from { background-position: 200% 0; }
+  to { background-position: 0 0; }
+}
+
+/* Lets skeletons sit in the same grid as the real cards. */
+.skeleton-group {
+  display: contents;
+}
+
+.product-card-image.skeleton {
+  border-radius: 0;
+}
+
+.skeleton-title {
+  width: 70%;
+  height: 22px;
+  margin-bottom: 14px;
+}
+
+.skeleton-line {
+  height: 14px;
+  margin-bottom: 8px;
+}
+
+.skeleton-button {
+  height: 42px;
+  margin-top: 14px;
+}
+
+.page-skeleton {
+  display: grid;
+  width: min(1120px, calc(100% - 36px));
+  gap: 24px;
+  margin: 24px auto;
+}
+
+.page-skeleton .skeleton:nth-child(1) { height: 48px; }
+.page-skeleton .skeleton:nth-child(2) { width: 60%; height: 64px; }
+.page-skeleton .skeleton:nth-child(3) { height: 420px; }
+
+/* Submit buttons are only ever disabled while their form is sending. */
+button[type="submit"]:disabled::before {
+  width: 15px;
+  height: 15px;
+  flex: none;
+  border: 2px solid currentColor;
+  border-right-color: transparent;
+  border-radius: 50%;
+  content: "";
+  animation: button-spin .7s linear infinite;
+}
+
+@keyframes button-spin {
+  to { transform: rotate(360deg); }
+}
+
+/* ALERTS */
+
+.kt-checkout-status:not(:empty) {
+  padding: 12px 14px;
+  border: 1px solid #7a3641;
+  border-radius: 9px;
+  background: #351d25;
+  color: #fecaca;
+  font-size: 13px;
+}
+
+.catalog-error p {
+  margin: 0 0 16px;
+}
+
+.toast-stack {
+  position: fixed;
+  z-index: 1000;
+  right: 18px;
+  bottom: 18px;
+  display: grid;
+  width: min(360px, calc(100vw - 36px));
+  gap: 10px;
+}
+
+/* Keeps messages above the buy bar on phones. */
+@media (max-width: 800px) {
+  .toast-stack { bottom: 92px; }
+}
+
+.toast {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 14px 16px;
+  border: 1px solid #7a3641;
+  border-radius: 10px;
+  background: #351d25;
+  box-shadow: 0 12px 35px rgba(0, 0, 0, .4);
+  color: #fecaca;
+  font-size: 14px;
+  line-height: 1.5;
+  animation: toast-in .2s ease-out;
+}
+
+.toast-success {
+  border-color: #285b45;
+  background: #12291f;
+  color: #d5f7e3;
+}
+
+.toast button {
+  padding: 0 4px;
+  border: 0;
+  background: none;
+  color: inherit;
+  cursor: pointer;
+  font-size: 20px;
+  line-height: 1;
+}
+
+@keyframes toast-in {
+  from { opacity: 0; transform: translateY(8px); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .skeleton,
+  .toast { animation: none; }
+}

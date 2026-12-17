@@ -1,4 +1,5 @@
 import { supabase } from "../config/supabase.js";
+import { cardsSkeleton, confirmAction, toast } from "../components/feedback.js";
 
 const BUCKET = "payment-method-qr";
 const SETTING_KEY = "payment_methods";
@@ -15,14 +16,6 @@ const escapeHTML = (value = "") =>
     '"': "&quot;",
     "'": "&#039;"
   })[char]);
-
-function notice(message, type = "success") {
-  const el = container.querySelector("#payment-method-notice");
-  if (!el) return;
-  el.textContent = message;
-  el.className = `payment-method-notice ${type}`;
-  el.hidden = false;
-}
 
 async function loadMethods() {
   const { data, error } = await supabase
@@ -276,7 +269,7 @@ function openEditor(method = null) {
 
       close();
       renderList();
-      notice("Payment method saved. Storefront checkout will use the updated settings.");
+      toast("Payment method saved. Storefront checkout will use the updated settings.");
     } catch (error) {
       if (uploadedPath) {
         await supabase.storage.from(BUCKET).remove([uploadedPath]);
@@ -292,7 +285,9 @@ function openEditor(method = null) {
   });
 }
 
-async function handleAction(action, id) {
+async function handleAction(action, id, button) {
+  if (busy) return;
+
   const index = methods.findIndex(method => method.id === id);
   if (index < 0) return;
 
@@ -305,9 +300,17 @@ async function handleAction(action, id) {
     }
 
     if (action === "delete") {
-      if (!confirm(`Permanently remove "${method.name}"? Existing orders will keep their payment snapshot.`)) {
-        return;
-      }
+      const confirmed = await confirmAction({
+        title: `Remove ${method.name}?`,
+        message: "Customers can no longer choose it at checkout. Existing orders keep their payment details.",
+        confirmLabel: "Remove",
+        danger: true
+      });
+
+      if (!confirmed) return;
+
+      busy = true;
+      button.setAttribute("aria-busy", "true");
 
       methods.splice(index, 1);
       methods.forEach((item, i) => item.display_order = i);
@@ -318,9 +321,12 @@ async function handleAction(action, id) {
       }
 
       renderList();
-      notice("Payment method removed.");
+      toast("Payment method removed.");
       return;
     }
+
+    busy = true;
+    button.setAttribute("aria-busy", "true");
 
     if (action === "toggle") {
       methods[index].enabled = !methods[index].enabled;
@@ -337,11 +343,14 @@ async function handleAction(action, id) {
     methods.forEach((item, i) => item.display_order = i);
     await saveMethods();
     renderList();
-    notice("Payment methods updated.");
+    toast("Payment methods updated.");
   } catch (error) {
-    notice(error.message || "Unable to update payment methods.", "error");
-    await loadMethods();
+    toast(error.message || "Unable to update payment methods.", "error");
+    // If this fails too, the list keeps its last known state.
+    await loadMethods().catch(() => {});
     renderList();
+  } finally {
+    busy = false;
   }
 }
 
@@ -363,15 +372,13 @@ export async function renderPaymentMethodsPage(target) {
         </button>
       </header>
 
-      <div id="payment-method-notice" class="payment-method-notice" hidden></div>
-
       <div class="payment-methods-info">
         <strong>Manual payment verification</strong>
         <p>Customers upload their receipt. Orders remain pending until you approve them.</p>
       </div>
 
       <div id="payment-method-list">
-        <div class="orders-loading">Loading payment methods...</div>
+        ${cardsSkeleton("Loading payment methods")}
       </div>
 
       <div id="payment-method-editor"></div>
@@ -382,13 +389,17 @@ export async function renderPaymentMethodsPage(target) {
 
   container.querySelector("#payment-method-list").addEventListener("click", event => {
     const button = event.target.closest("[data-action]");
-    if (button) handleAction(button.dataset.action, button.dataset.id);
+    if (button) handleAction(button.dataset.action, button.dataset.id, button);
   });
 
   try {
     await loadMethods();
     renderList();
   } catch (error) {
-    notice(error.message || "Unable to load payment methods.", "error");
+    container.querySelector("#payment-method-list").innerHTML = `
+      <div class="dashboard-error">
+        <strong>Unable to load payment methods.</strong>
+        <p>${escapeHTML(error.message || "Please refresh and try again.")}</p>
+      </div>`;
   }
 }

@@ -223,66 +223,20 @@ Deno.serve(async (req: Request) => {
     const { data: existingCustomer, error: customerLookupError } =
       await admin
         .from("customers")
-        .select("id, discord_user_id")
-        .ilike("email", email)
+        .select("id")
+        .eq("email", email)
         .maybeSingle();
 
     if (customerLookupError) throw customerLookupError;
-
-    // Make sure this Discord account isn't attached to another customer.
-    if (discordUserId) {
-      const { data: discordCustomer, error: discordLookupError } =
-        await admin
-          .from("customers")
-          .select("id")
-          .eq("discord_user_id", discordUserId)
-          .maybeSingle();
-
-      if (discordLookupError) throw discordLookupError;
-
-      if (
-        discordCustomer &&
-        discordCustomer.id !== existingCustomer?.id
-      ) {
-        return json({
-          error: "This Discord account is already associated with another customer email.",
-        }, 409);
-      }
-
-      if (
-        existingCustomer?.discord_user_id &&
-        existingCustomer.discord_user_id !== discordUserId
-      ) {
-        return json({
-          error: "This email is already associated with a different Discord account.",
-        }, 409);
-      }
-    }
 
     let customerId: string;
 
     if (existingCustomer) {
       customerId = existingCustomer.id;
-
-      if (discordUserId) {
-        const { error } = await admin
-          .from("customers")
-          .update({
-            discord_user_id: discordUserId,
-            discord_username: discordUsername,
-          })
-          .eq("id", customerId);
-
-        if (error) throw error;
-      }
     } else {
       const { data: customer, error } = await admin
         .from("customers")
-        .insert({
-          email,
-          discord_user_id: discordUserId,
-          discord_username: discordUsername,
-        })
+        .insert({ email })
         .select("id")
         .single();
 
@@ -312,6 +266,10 @@ Deno.serve(async (req: Request) => {
         amount_due: product.discount_price ?? product.price,
         currency: product.currency,
         status: "pending_review",
+        // Stored per order: the email is unverified, so it must not decide
+        // which Discord account receives the role and download.
+        discord_user_id: discordUserId,
+        discord_username: discordUsername,
         terms_version: TERMS_VERSION,
         privacy_version: PRIVACY_VERSION,
         accepted_at: now.toISOString(),

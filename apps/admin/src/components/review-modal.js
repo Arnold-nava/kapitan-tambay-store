@@ -4,13 +4,16 @@ export function renderReviewModal(order) {
   const payment = getRelatedRecord(order.payment);
 
   const status = String(order.status || "unknown");
-  const canReview = status === "pending_review";
+  const waitingForReceipt =
+    status === "pending_review" &&
+    payment.status === "resubmission_requested";
+  const canReview = status === "pending_review" && !waitingForReceipt;
 
   const reference = escapeHTML(order.order_reference || "—");
   const email = escapeHTML(customer.email || "—");
 
-  const discordName = customer.discord_username
-    ? escapeHTML(customer.discord_username)
+  const discordName = order.discord_username
+    ? escapeHTML(order.discord_username)
     : "Not linked";
 
   const productName = escapeHTML(order.product_name_snapshot || "—");
@@ -21,7 +24,8 @@ export function renderReviewModal(order) {
     payment.payment_reference || "—"
   );
 
-  const receiptUrl = safeHttpUrl(payment.receipt_url);
+  const receiptUrl = escapeHTML(safeHttpUrl(payment.receipt_url) || "");
+  const isPdf = /\.pdf$/i.test(payment.receipt_storage_path || "");
 
   const statusLabel = escapeHTML(status.replaceAll("_", " "));
 
@@ -49,6 +53,29 @@ export function renderReviewModal(order) {
           </button>
         </div>
 
+        <div class="review-layout">
+        <div class="receipt-section">
+          <h3>Payment receipt</h3>
+
+          ${
+            receiptUrl
+              ? `
+                <div class="receipt-preview skeleton">
+                  ${
+                    isPdf
+                      ? `<iframe src="${receiptUrl}" title="Payment receipt"></iframe>`
+                      : `<img src="${receiptUrl}" alt="Payment receipt for ${reference}">`
+                  }
+                </div>
+                <a href="${receiptUrl}" target="_blank" rel="noopener noreferrer">
+                  Open full size ↗
+                </a>
+              `
+              : `<p class="receipt-missing">Receipt is not available.</p>`
+          }
+        </div>
+
+        <div>
         <div class="modal-details">
           <div class="detail-item">
             <span>Order status</span>
@@ -91,28 +118,6 @@ export function renderReviewModal(order) {
           </div>
         </div>
 
-        <div class="receipt-section">
-          <h3>Payment receipt</h3>
-
-          ${
-            receiptUrl
-              ? `
-                <a
-                  href="${escapeHTML(receiptUrl)}"
-                  target="_blank"
-                  rel="noopener noreferrer"
-                >
-                  Open receipt ↗
-                </a>
-              `
-              : `
-                <p class="receipt-missing">
-                  Receipt is not available.
-                </p>
-              `
-          }
-        </div>
-
         ${
           canReview
             ? `
@@ -120,7 +125,7 @@ export function renderReviewModal(order) {
                 class="review-note-label"
                 for="review-note"
               >
-                Admin note <span>(optional)</span>
+                Note <span>(optional; the customer sees it if you reject or ask for a new receipt)</span>
               </label>
 
               <textarea
@@ -165,11 +170,16 @@ export function renderReviewModal(order) {
             `
             : `
               <p class="receipt-missing">
-                This order has already been reviewed.
-                No further action is available.
+                ${
+                  waitingForReceipt
+                    ? "Waiting for the customer to upload a new receipt on their order page (/order). They are not notified automatically, so please message them."
+                    : "This order has already been reviewed. No further action is available."
+                }
               </p>
             `
         }
+        </div>
+        </div>
       </section>
     </div>
   `;

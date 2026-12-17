@@ -1,118 +1,47 @@
-
 import { createClient } from "@supabase/supabase-js";
 import nodemailer from "nodemailer";
 
+import { getConfig } from "../config.js";
+import { sendAlert } from "./alerts.js";
+import { createDiscordApi } from "./discord-api.js";
+import { startDiscordBot } from "./discord-bot.js";
+import {
+  buildOrderEmail,
+  buildPurchaseDM,
+  zipFileName,
+} from "./messages.js";
+
 const POLL_INTERVAL = 10_000;
-const BATCH_SIZE = 5;
+const BATCH_SIZE = 10;
 const MAX_ATTEMPTS = 5;
 const SIGNED_URL_SECONDS = 7 * 24 * 60 * 60;
+const STALE_LOCK_MS = 15 * 60 * 1000;
 
-let timer = null;
-let running = false;
-let stopped = false;
+// How often to re-check customers who bought before joining the server.
+// The bot releases them immediately on join; this covers missed events.
+const JOIN_RECHECK_MS = 15 * 60 * 1000;
 
-function getConfig() {
+export const WAITING_PREFIX = "WAITING_FOR_JOIN";
+const DM_STARTED = "dm-started";
+
+const status = { enabled: false, startedAt: null, lastPollAt: null };
+
+export function getWorkerStatus(now = Date.now()) {
+  const lastSeen = status.lastPollAt ?? status.startedAt;
+
   return {
-    supabaseUrl: process.env.SUPABASE_URL,
-    serviceKey: process.env.SUPABASE_SERVICE_ROLE_KEY,
-    smtpHost: process.env.SMTP_HOST || "smtp.gmail.com",
-    smtpPort: Number(process.env.SMTP_PORT || 465),
-    smtpSecure: process.env.SMTP_SECURE !== "false",
-    smtpUser: process.env.SMTP_USER,
-    smtpPass: process.env.SMTP_PASS?.replace(/\s/g, ""),
-    emailFrom: process.env.EMAIL_FROM || process.env.SMTP_USER,
-    discordToken: process.env.DISCORD_BOT_TOKEN,
-    discordGuildId: process.env.DISCORD_GUILD_ID,
+    enabled: status.enabled,
+    last_poll_at: status.lastPollAt
+      ? new Date(status.lastPollAt).toISOString()
+      : null,
+    healthy: !status.enabled || now - lastSeen < 5 * 60 * 1000,
   };
 }
 
-function escapeHtml(value = "") {
-  return String(value).replace(/[&<>"']/g, (character) => ({
-    "&": "&amp;",
-    "<": "&lt;",
-    ">": "&gt;",
-    '"': "&quot;",
-    "'": "&#39;",
-  })[character]);
-}
-
-function createMailer(config) {
-  return nodemailer.createTransport({
-    host: config.smtpHost,
-    port: config.smtpPort,
-    secure: config.smtpSecure,
-    auth: {
-      user: config.smtpUser,
-      pass: config.smtpPass,
-    },
-    connectionTimeout: 20_000,
-    greetingTimeout: 20_000,
-    socketTimeout: 30_000,
-  });
-}
-
-async function loadDeliveryDetails(supabase, delivery) {
-  const { data: order, error: orderError } = await supabase
-    .from("orders")
-    .select(`
-      id,
-      order_reference,
-      customer_id,
-      product_id,
-      product_name_snapshot,
-      status
-    `)
-    .eq("id", delivery.order_id)
-    .single();
-
-  if (orderError) throw orderError;
-
-  if (order.status !== "approved") {
-    throw new Error("Order is not approved.");
-  }
-
-  const [
-    { data: product, error: productError },
-    { data: customer, error: customerError },
-  ] = await Promise.all([
-    supabase
-      .from("products")
-      .select("name, zip_storage_path, discord_role_id, delivery_note")
-      .eq("id", order.product_id)
-      .single(),
-
-    supabase
-      .from("customers")
-      .select("email, discord_user_id, discord_username")
-      .eq("id", order.customer_id)
-      .single(),
-  ]);
-
-  if (productError) throw productError;
-  if (customerError) throw customerError;
-
-  return { order, product, customer };
-}
-
-/**
- * Email cannot be guaranteed exactly-once through SMTP.
- *
- * Exhaust the automatic retry count BEFORE contacting SMTP.
- * If SMTP accepts the email but the server crashes before saving
- * the success status, the queue will not automatically resend it.
- *
- * Uncertain email results require manual checking.
- */
-async function markEmailAttemptStarted(supabase, delivery) {
+async function updateProcessing(supabase, delivery, changes) {
   const { data, error } = await supabase
     .from("deliveries")
-    .update({
-      attempt_count: MAX_ATTEMPTS,
-      last_error:
-        "EMAIL OUTCOME MAY BE UNCERTAIN. Check the recipient inbox and Gmail Sent folder before manually retrying.",
-      locked_at: new Date().toISOString(),
-      updated_at: new Date().toISOString(),
-    })
+    .update({ ...changes, updated_at: new Date().toISOString() })
     .eq("id", delivery.id)
     .eq("status", "processing")
     .select("id")
@@ -121,382 +50,401 @@ async function markEmailAttemptStarted(supabase, delivery) {
   if (error) throw error;
 
   if (!data) {
-    throw new Error(
-      "Could not reserve the email attempt. Email was not sent."
-    );
+    throw new Error(`Delivery ${delivery.id} is no longer being processed.`);
   }
 }
 
-async function deliverEmail(supabase, mailer, config, delivery, details) {
-  const { order, product, customer } = details;
+async function loadDeliveryDetails(supabase, delivery) {
+  const { data: order, error: orderError } = await supabase
+    .from("orders")
+    .select("id, order_reference, customer_id, product_id, product_name_snapshot, status, discord_user_id")
+    .eq("id", delivery.order_id)
+    .single();
 
-  if (!delivery.recipient || !customer.email) {
-    throw new Error("Customer email is missing.");
-  }
+  if (orderError) throw orderError;
+  if (order.status !== "approved") throw new Error("Order is not approved.");
 
+  const [productResult, customerResult] = await Promise.all([
+    supabase
+      .from("products")
+      .select("name, zip_storage_path, discord_role_id, delivery_note")
+      .eq("id", order.product_id)
+      .single(),
+    supabase
+      .from("customers")
+      .select("email")
+      .eq("id", order.customer_id)
+      .single(),
+  ]);
+
+  if (productResult.error) throw productResult.error;
+  if (customerResult.error) throw customerResult.error;
+
+  return {
+    order,
+    product: productResult.data,
+    customer: customerResult.data,
+    productName: order.product_name_snapshot || productResult.data.name,
+  };
+}
+
+async function createDownloadUrl(supabase, { product, productName }) {
   if (!product.zip_storage_path) {
     throw new Error("Product download file is not configured.");
   }
 
   const { data, error } = await supabase.storage
     .from("product-files")
-    .createSignedUrl(product.zip_storage_path, SIGNED_URL_SECONDS);
+    .createSignedUrl(product.zip_storage_path, SIGNED_URL_SECONDS, {
+      download: zipFileName(productName),
+    });
 
   if (error) throw error;
+  if (!data?.signedUrl) throw new Error("Could not create download link.");
 
-  if (!data?.signedUrl) {
-    throw new Error("Could not create product download link.");
-  }
+  return data.signedUrl;
+}
 
-  const productName = escapeHtml(
-    product.name || order.product_name_snapshot
+/** True only when SMTP certainly did not accept the message. */
+export function emailWasNotSent(error) {
+  return (
+    ["EAUTH", "EDNS", "EENVELOPE"].includes(error?.code) ||
+    error?.syscall === "connect" ||
+    Number(error?.responseCode) >= 400
   );
+}
 
-  const orderReference = escapeHtml(order.order_reference);
-  const downloadUrl = escapeHtml(data.signedUrl);
-  const note = escapeHtml(product.delivery_note || "");
+function messageIdDomain(config) {
+  const domain = String(config.emailFrom).match(/@([a-z0-9.-]+)/i)?.[1];
+  return domain || new URL(config.supabaseUrl).hostname;
+}
 
-  // Reserve this email attempt before contacting SMTP.
-  await markEmailAttemptStarted(supabase, delivery);
+async function deliverEmail({ supabase, mailer, config }, delivery, details) {
+  const recipient = delivery.recipient || details.customer.email;
+  if (!recipient) throw new Error("Customer email is missing.");
 
-  const result = await mailer.sendMail({
-    from: config.emailFrom,
-    to: delivery.recipient,
-    messageId: `<kapitan-delivery-${delivery.id}@${new URL(config.supabaseUrl).hostname}>`,
-    headers: {
-      "X-Kapitan-Delivery-ID": String(delivery.id),
-    },
-    subject: `Your Kapitan Tambay order ${order.order_reference} is ready`,
-    text: [
-      "Thank you for your purchase!",
-      `Product: ${product.name || order.product_name_snapshot}`,
-      `Order: ${order.order_reference}`,
-      `Download: ${data.signedUrl}`,
-      product.delivery_note || "",
-      "This download link expires in 7 days.",
-    ].filter(Boolean).join("\n\n"),
-    html: `
-      <div style="font-family:Arial,sans-serif;max-width:600px;margin:auto">
-        <h2>Your purchase is ready!</h2>
-        <p>Thank you for purchasing from Kapitan Tambay.</p>
-        <p><strong>Product:</strong> ${productName}</p>
-        <p><strong>Order:</strong> ${orderReference}</p>
-        <p>
-          <a href="${downloadUrl}"
-             style="display:inline-block;padding:12px 20px;background:#111;color:#fff;text-decoration:none;border-radius:8px">
-            Download your product
-          </a>
-        </p>
-        ${note ? `<p><strong>Instructions:</strong><br>${note}</p>` : ""}
-        <p>This download link expires in 7 days.</p>
-      </div>
-    `,
+  const { order, product, productName } = details;
+
+  const message = buildOrderEmail({
+    productName,
+    orderReference: order.order_reference,
+    downloadUrl: await createDownloadUrl(supabase, details),
+    note: product.delivery_note || "",
+    inviteUrl: config.discordInviteUrl,
+    discordLinked: Boolean(order.discord_user_id && product.discord_role_id),
+    orderPageUrl: config.storeUrl && `${config.storeUrl}/order`,
   });
 
-  return result.messageId || null;
-}
-
-async function deliverDiscord(config, delivery, details) {
-  const { product, customer } = details;
-
-  if (!delivery.recipient || !customer.discord_user_id) {
-    return {
-      skipped: true,
-      reason: "Customer has no linked Discord account.",
-    };
-  }
-
-  if (!product.discord_role_id) {
-    return {
-      skipped: true,
-      reason: "No Discord role is configured for this product.",
-    };
-  }
-
-  if (!config.discordToken || !config.discordGuildId) {
-    throw new Error("Discord bot configuration is missing.");
-  }
-
-  const url = [
-    "https://discord.com/api/v10/guilds",
-    config.discordGuildId,
-    "members",
-    delivery.recipient,
-    "roles",
-    product.discord_role_id,
-  ].join("/");
-
-  const response = await fetch(url, {
-    method: "PUT",
-    headers: {
-      Authorization: `Bot ${config.discordToken}`,
-      "Content-Type": "application/json",
-    },
-    signal: AbortSignal.timeout(20_000),
+  // SMTP cannot guarantee exactly-once delivery. Exhaust the retry count
+  // before contacting it, so a crash after acceptance never sends twice.
+  await updateProcessing(supabase, delivery, {
+    attempt_count: MAX_ATTEMPTS,
+    last_error:
+      "EMAIL OUTCOME MAY BE UNCERTAIN. Check the recipient inbox and Gmail Sent folder before manually retrying.",
+    locked_at: new Date().toISOString(),
   });
 
-  if (!response.ok) {
-    const responseText = await response.text();
+  try {
+    const result = await mailer.sendMail({
+      from: config.emailFrom,
+      replyTo: config.emailReplyTo,
+      to: recipient,
+      messageId: `<order-${delivery.id}-${Date.now()}@${messageIdDomain(config)}>`,
+      ...message,
+    });
 
-    throw new Error(
-      `Discord API error ${response.status}: ${responseText.slice(0, 500)}`
-    );
-  }
+    return { messageId: result.messageId || null };
+  } catch (error) {
+    if (emailWasNotSent(error)) {
+      await updateProcessing(supabase, delivery, {
+        attempt_count: delivery.attempt_count,
+      });
+    }
 
-  return { messageId: null };
-}
-
-async function markSent(supabase, delivery, messageId) {
-  const { data, error } = await supabase
-    .from("deliveries")
-    .update({
-      status: "sent",
-      provider_message_id: messageId,
-      sent_at: new Date().toISOString(),
-      locked_at: null,
-      next_attempt_at: null,
-      last_error: null,
-      updated_at: new Date().toISOString(),
-    })
-    .eq("id", delivery.id)
-    .eq("status", "processing")
-    .select("id")
-    .maybeSingle();
-
-  if (error) throw error;
-
-  if (!data) {
-    throw new Error(
-      `Could not confirm sent status for delivery ${delivery.id}.`
-    );
+    throw error;
   }
 }
 
-async function markSkipped(supabase, delivery, reason) {
-  const { data, error } = await supabase
-    .from("deliveries")
-    .update({
-      status: "skipped",
-      last_error: reason,
-      locked_at: null,
-      next_attempt_at: null,
-      updated_at: new Date().toISOString(),
-    })
-    .eq("id", delivery.id)
-    .eq("status", "processing")
-    .select("id")
-    .maybeSingle();
+async function deliverDiscord({ supabase, discord }, delivery, details) {
+  const userId = delivery.recipient;
 
-  if (error) throw error;
+  if (!userId) {
+    return { skipped: "Customer has no linked Discord account." };
+  }
 
-  if (!data) {
-    console.warn(
-      `Delivery ${delivery.id} was not skipped because its status changed.`
-    );
+  if (!discord) throw new Error("Discord bot configuration is missing.");
+
+  const member = await discord.getMember(userId);
+  if (!member) return { waiting: true };
+
+  const { order, product, productName } = details;
+  const roleId = product.discord_role_id;
+
+  if (roleId && !member.roles.includes(roleId)) {
+    await discord.addRole(userId, roleId);
+  }
+
+  // A previous attempt already sent (or may have sent) the DM.
+  if (delivery.provider_message_id) {
+    return { messageId: delivery.provider_message_id };
+  }
+
+  const content = buildPurchaseDM({
+    productName,
+    orderReference: order.order_reference,
+    downloadUrl: await createDownloadUrl(supabase, details),
+    note: product.delivery_note || "",
+    roleAssigned: Boolean(roleId),
+  });
+
+  // Persisted before sending, so a crash cannot cause a duplicate DM.
+  await updateProcessing(supabase, delivery, {
+    provider_message_id: DM_STARTED,
+  });
+
+  try {
+    const dm = await discord.sendDM(userId, content);
+
+    return dm.sent
+      ? { messageId: dm.messageId }
+      : {
+          messageId: null,
+          note: "Role handled, but the customer does not accept DMs.",
+        };
+  } catch (error) {
+    if (error.uncertain) {
+      return {
+        messageId: DM_STARTED,
+        note: `DM outcome uncertain: ${error.message}`.slice(0, 500),
+      };
+    }
+
+    await updateProcessing(supabase, delivery, { provider_message_id: null });
+    throw error;
   }
 }
 
-
-async function markFailed(supabase, delivery, error) {
-  // Read the latest database attempt count.
-  // Email attempts may have already been reserved as MAX_ATTEMPTS.
+async function markFailed({ supabase, config }, delivery, error) {
+  // Email attempts may already be reserved as MAX_ATTEMPTS, so re-read.
   const { data: current, error: readError } = await supabase
     .from("deliveries")
     .select("attempt_count, status")
     .eq("id", delivery.id)
     .maybeSingle();
 
-  if (readError || !current) {
-    console.error(
-      `Could not inspect delivery ${delivery.id}. Leaving it for manual review.`,
-      readError || error
-    );
-    return;
-  }
+  if (readError) throw readError;
+  if (current?.status !== "processing") return;
 
-  if (current.status !== "processing") {
-    console.warn(
-      `Delivery ${delivery.id} is no longer processing. No failure update made.`
-    );
-    return;
-  }
+  const attempts = Number(current.attempt_count || 0);
+  const final = attempts >= MAX_ATTEMPTS;
+  const delayMinutes = Math.min(60, 2 ** Math.max(1, attempts));
 
-  const currentAttempts = Number(current.attempt_count || 0);
-  const finalAttempt = currentAttempts >= MAX_ATTEMPTS;
+  await updateProcessing(supabase, delivery, {
+    status: "failed",
+    last_error: String(error?.message || error).slice(0, 2000),
+    next_attempt_at: final
+      ? null
+      : new Date(Date.now() + delayMinutes * 60_000).toISOString(),
+    locked_at: null,
+  });
 
-  const delayMinutes = Math.min(
-    60,
-    2 ** Math.max(1, currentAttempts)
+  console.error(
+    `Delivery ${delivery.id} (${delivery.channel}) failed. ` +
+      (final ? "Manual review required." : `Retry in ${delayMinutes} minutes.`),
+    error?.message || error
   );
 
-  const nextAttempt = finalAttempt
-    ? null
-    : new Date(Date.now() + delayMinutes * 60_000).toISOString();
-
-  const { data, error: updateError } = await supabase
-    .from("deliveries")
-    .update({
-      status: "failed",
-      last_error: String(error?.message || error).slice(0, 2000),
-      next_attempt_at: nextAttempt,
-      locked_at: null,
-      updated_at: new Date().toISOString(),
-    })
-    .eq("id", delivery.id)
-    .eq("status", "processing")
-    .select("id")
-    .maybeSingle();
-
-  if (updateError || !data) {
-    console.error(
-      `Could not update failed delivery ${delivery.id}:`,
-      updateError || "Delivery status changed."
-    );
-    return;
-  }
-
-  if (finalAttempt) {
-    console.error(
-      `Delivery ${delivery.id} reached its maximum attempts. Manual review required.`,
-      error
-    );
-  } else {
-    console.error(
-      `Delivery ${delivery.id} failed. Retry in ${delayMinutes} minutes.`,
-      error
+  if (final) {
+    await sendAlert(
+      config.alertWebhookUrl,
+      `Delivery ${delivery.id} (${delivery.channel}) failed and needs manual review: ${error?.message || error}`
     );
   }
 }
 
+export async function processDelivery(context, delivery) {
+  const { supabase } = context;
 
-async function processDelivery(supabase, mailer, config, delivery) {
   try {
     const details = await loadDeliveryDetails(supabase, delivery);
 
-    let messageId = null;
-
+    let result;
     if (delivery.channel === "email") {
-      messageId = await deliverEmail(
-        supabase,
-        mailer,
-        config,
-        delivery,
-        details
-      );
+      result = await deliverEmail(context, delivery, details);
     } else if (delivery.channel === "discord") {
-      const result = await deliverDiscord(config, delivery, details);
-
-      if (result.skipped) {
-        await markSkipped(supabase, delivery, result.reason);
-        console.log(
-          `Delivery ${delivery.id} skipped: ${result.reason}`
-        );
-        return;
-      }
+      result = await deliverDiscord(context, delivery, details);
     } else {
-      throw new Error(
-        `Unsupported delivery channel: ${delivery.channel}`
-      );
+      throw new Error(`Unsupported delivery channel: ${delivery.channel}`);
     }
 
-    await markSent(supabase, delivery, messageId);
+    if (result.waiting) {
+      // Not a failure: reset the attempts so waiting never exhausts them.
+      await updateProcessing(supabase, delivery, {
+        status: "pending",
+        attempt_count: 0,
+        locked_at: null,
+        next_attempt_at: new Date(Date.now() + JOIN_RECHECK_MS).toISOString(),
+        last_error: `${WAITING_PREFIX}: Customer has not joined the Discord server yet.`,
+      });
+      return;
+    }
+
+    await updateProcessing(supabase, delivery, {
+      status: result.skipped ? "skipped" : "sent",
+      provider_message_id: result.messageId ?? null,
+      sent_at: result.skipped ? null : new Date().toISOString(),
+      locked_at: null,
+      next_attempt_at: null,
+      last_error: result.skipped || result.note || null,
+    });
 
     console.log(
-      `Delivery ${delivery.id} sent through ${delivery.channel}.`
+      `Delivery ${delivery.id} (${delivery.channel}): ${result.skipped ? "skipped" : "sent"}.`
     );
   } catch (error) {
-    await markFailed(supabase, delivery, error);
-  }
-}
-
-async function processBatch(supabase, mailer, config) {
-  if (running || stopped) return;
-
-  running = true;
-
-  try {
-    const { data, error } = await supabase.rpc(
-      "claim_delivery_batch",
-      { p_limit: BATCH_SIZE }
-    );
-
-    if (error) throw error;
-
-    for (const delivery of data || []) {
-      if (stopped) break;
-
-      await processDelivery(
-        supabase,
-        mailer,
-        config,
-        delivery
+    try {
+      await markFailed(context, delivery, error);
+    } catch (updateError) {
+      console.error(
+        `Could not record failure of delivery ${delivery.id}:`,
+        updateError.message,
+        "Original error:",
+        error.message
       );
     }
-  } catch (error) {
-    console.error("Delivery worker error:", error);
-  } finally {
-    running = false;
   }
 }
 
+/** Jobs that crashed on their last attempt are never claimed again. */
+async function failAbandonedDeliveries({ supabase, config }) {
+  const { data, error } = await supabase
+    .from("deliveries")
+    .select("id, channel, last_error")
+    .eq("status", "processing")
+    .gte("attempt_count", MAX_ATTEMPTS)
+    .lt("locked_at", new Date(Date.now() - STALE_LOCK_MS).toISOString());
+
+  if (error) throw error;
+
+  for (const delivery of data || []) {
+    const reason =
+      delivery.last_error || "Worker stopped during the final attempt.";
+
+    await updateProcessing(supabase, delivery, {
+      status: "failed",
+      locked_at: null,
+      next_attempt_at: null,
+      last_error: reason,
+    });
+
+    await sendAlert(
+      config.alertWebhookUrl,
+      `Delivery ${delivery.id} (${delivery.channel}) was interrupted: ${reason}`
+    );
+  }
+}
+
+export async function processBatch(context, shouldStop = () => false) {
+  const { supabase } = context;
+
+  await failAbandonedDeliveries(context);
+
+  const { data, error } = await supabase.rpc("claim_delivery_batch", {
+    p_limit: BATCH_SIZE,
+  });
+
+  if (error) throw error;
+
+  for (const delivery of data || []) {
+    if (shouldStop()) break;
+    await processDelivery(context, delivery);
+  }
+}
+
+/** Returns an async stop function that waits for the current batch. */
 export function startDeliveryWorker() {
   if (process.env.DELIVERY_WORKER_ENABLED !== "true") {
     console.log("Delivery worker is disabled.");
-    return () => {};
+    return async () => {};
   }
 
   const config = getConfig();
-
-  const required = [
+  const missing = [
     "supabaseUrl",
     "serviceKey",
     "smtpUser",
     "smtpPass",
     "emailFrom",
-  ];
-
-  const missing = required.filter((key) => !config[key]);
+  ].filter((key) => !config[key]);
 
   if (missing.length) {
     console.error(
       "Delivery worker not started. Missing configuration:",
       missing.join(", ")
     );
-
-    return () => {};
+    return async () => {};
   }
 
-  const supabase = createClient(
-    config.supabaseUrl,
-    config.serviceKey,
-    {
-      auth: {
-        autoRefreshToken: false,
-        persistSession: false,
-      },
-    }
-  );
+  const supabase = createClient(config.supabaseUrl, config.serviceKey, {
+    auth: { autoRefreshToken: false, persistSession: false },
+  });
 
-  const mailer = createMailer(config);
+  const mailer = nodemailer.createTransport({
+    host: config.smtpHost,
+    port: config.smtpPort,
+    secure: config.smtpSecure,
+    auth: { user: config.smtpUser, pass: config.smtpPass },
+    connectionTimeout: 20_000,
+    greetingTimeout: 20_000,
+    socketTimeout: 30_000,
+  });
 
-  stopped = false;
+  const discord =
+    config.discordToken && config.discordGuildId
+      ? createDiscordApi({
+          token: config.discordToken,
+          guildId: config.discordGuildId,
+        })
+      : null;
+
+  const context = { supabase, mailer, config, discord };
+
+  let current = null;
+  let stopped = false;
+
+  const tick = () => {
+    if (current || stopped) return;
+
+    current = processBatch(context, () => stopped)
+      .then(() => {
+        status.lastPollAt = Date.now();
+      })
+      .catch((error) => {
+        console.error("Delivery worker error:", error.message || error);
+      })
+      .finally(() => {
+        current = null;
+      });
+  };
+
+  status.enabled = true;
+  status.startedAt = Date.now();
+
+  tick();
+  const timer = setInterval(tick, POLL_INTERVAL);
+
+  const stopBot = discord
+    ? startDiscordBot({ config, supabase, discord, onReleased: tick })
+    : async () => {};
 
   console.log("Delivery worker started.");
 
-  void processBatch(supabase, mailer, config);
-
-  timer = setInterval(() => {
-    void processBatch(supabase, mailer, config);
-  }, POLL_INTERVAL);
-
-  return () => {
+  return async () => {
     stopped = true;
-
-    if (timer) clearInterval(timer);
-
-    timer = null;
+    clearInterval(timer);
+    await stopBot();
+    await current;
     mailer.close();
-
     console.log("Delivery worker stopped.");
   };
 }

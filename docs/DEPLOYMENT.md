@@ -1,0 +1,72 @@
+# Deployment and setup
+
+## 1. Deploy the database and functions
+
+Order matters: the functions use the new database functions.
+
+```powershell
+supabase db push
+```
+
+```powershell
+supabase functions deploy submit-order order-status admin-orders admin-insights
+```
+
+```powershell
+supabase secrets set DISCORD_INVITE_URL=https://discord.gg/YOUR_INVITE
+```
+
+Then deploy the storefront and admin sites.
+
+## 2. Discord bot
+
+1. In the [Discord Developer Portal](https://discord.com/developers/applications), open the bot and turn on **Server Members Intent** on the Bot page. Without it, the bot cannot see people joining.
+2. In the server's role settings, drag the bot's role above every product role.
+3. Give the bot **Manage Roles**, plus **View Channel** and **Send Messages** in the welcome channel.
+4. Create an invite that never expires and set it as `DISCORD_INVITE_URL` in the server environment and in the Supabase secrets.
+
+Check the setup without sending anything:
+
+```powershell
+npm run check --workspace @kapitan-tambay/server
+```
+
+## 3. Host the server continuously
+
+The server must stay running: it sends emails and keeps the Discord bot online. Use a host with always-on containers or processes. Serverless hosts such as Vercel, and free plans that sleep, will not work.
+
+- Build from the repository root with `apps/server/Dockerfile`, or run `npm ci` then `npm start --workspace @kapitan-tambay/server`.
+- Set the variables listed in `apps/server/.env.example`.
+- Run **one** copy. After the hosted one is live, set `DELIVERY_WORKER_ENABLED=false` on your own computer.
+
+## 4. Email and spam
+
+SPF, DKIM and DMARC are DNS records on the domain in your From address. While you send from `@gmail.com`, Google controls that domain and you cannot add records. To control them:
+
+1. Buy a domain.
+2. Use it with Google Workspace, or with a sending service such as Resend, Brevo or Amazon SES.
+3. Add the SPF and DKIM records the provider gives you.
+4. Add a DMARC record at `_dmarc.yourdomain.com`, starting with `v=DMARC1; p=none; rua=mailto:you@yourdomain.com`. Change `p=none` to `p=quarantine` once reports show your mail passing.
+5. Update the `SMTP_*` and `EMAIL_FROM` variables. No code change is needed.
+
+## 5. Backups and monitoring
+
+- **Database:** check which automatic backups your Supabase plan includes under Database > Backups. Otherwise run `supabase db dump --linked --data-only -f backup.sql` on a schedule (needs Docker) and keep the file private, since it contains customer emails.
+- **Files:** database backups do not include Storage. Keep your own copies of the product ZIP files.
+- **Uptime:** point a monitor at `/api/health`. It returns 503 when deliveries have stopped for 5 minutes.
+- **Failures:** set `DISCORD_ALERT_WEBHOOK_URL` to get a message when a delivery needs manual review.
+
+## 6. Test before launch
+
+Use your own email and a second Discord account.
+
+| Test | Expected result |
+| --- | --- |
+| Buy with Discord linked, already in the server | Email, role and one DM arrive |
+| Buy with Discord linked, not in the server | Deliveries shows "waiting for join"; role and DM arrive after joining |
+| Buy a second product with the same account | Second role is added and the first stays |
+| Buy without Discord | Email only |
+| Reject a payment with a note | `/order` shows the note and no download |
+| Request a new receipt | `/order` accepts a new file and the order can be reviewed again |
+| Open an old download link after 7 days | Link fails; `/order` gives a new one |
+| Leave and rejoin the Discord server | Roles come back |

@@ -1,0 +1,8 @@
+**/node_modules
+**/dist
+**/.env
+**/.env.*
+.git
+*.log
+apps/storefront/public
+supabase/.temp

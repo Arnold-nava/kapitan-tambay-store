@@ -44,6 +44,30 @@ export function renderSidebar(user) {
           <span class="sidebar-link-indicator"></span>
         </button>
 
+        <button class="sidebar-link" type="button" data-page="deliveries">
+          <span class="sidebar-icon">✉</span>
+          <span class="sidebar-link-text">Deliveries</span>
+          <span class="sidebar-link-indicator"></span>
+        </button>
+
+        <button class="sidebar-link" type="button" data-page="customers">
+          <span class="sidebar-icon">☺</span>
+          <span class="sidebar-link-text">Customers</span>
+          <span class="sidebar-link-indicator"></span>
+        </button>
+
+        <button class="sidebar-link" type="button" data-page="sales">
+          <span class="sidebar-icon">↑</span>
+          <span class="sidebar-link-text">Sales</span>
+          <span class="sidebar-link-indicator"></span>
+        </button>
+
+        <button class="sidebar-link" type="button" data-page="activity">
+          <span class="sidebar-icon">≡</span>
+          <span class="sidebar-link-text">Activity</span>
+          <span class="sidebar-link-indicator"></span>
+        </button>
+
         <p class="sidebar-section-label sidebar-section-spaced">SYSTEM</p>
 
         <div class="sidebar-system-card">
