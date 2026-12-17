@@ -1,4 +1,5 @@
 import { createClient } from "npm:@supabase/supabase-js@2.95.0";
+import { getDiscordId } from "../_shared/discord.ts";
 import { corsHeaders, json } from "../_shared/http.ts";
 import { notifyReceipt } from "../_shared/notify.ts";
 
@@ -29,22 +30,6 @@ function zipFileName(productName: string) {
 }
 
 const first = (value: any) => (Array.isArray(value) ? value[0] : value);
-
-/** The signed-in customer's verified Discord ID, or null. */
-async function getDiscordId(admin: any, req: Request): Promise<string | null> {
-  const token = req.headers.get("Authorization")?.replace(/^Bearer /, "");
-  if (!token) return null;
-
-  const { data, error } = await admin.auth.getUser(token);
-  if (error || !data?.user) return null;
-
-  // Only identity_data is verified. Users can edit their own user_metadata.
-  const identity = data.user.identities?.find(
-    (item: any) => item.provider === "discord"
-  )?.identity_data;
-
-  return String(identity?.provider_id || identity?.sub || "") || null;
-}
 
 function publicStatus(order: any) {
   return order.status === "pending_review" &&
@@ -99,8 +84,9 @@ async function findOrder(
       status,
       created_at,
       discord_user_id,
+      discord_username,
       customer:customers(email),
-      product:products(zip_storage_path),
+      product:products(zip_storage_path, card_image_path),
       payment:payments(status, reviewer_note),
       deliveries(channel, status, sent_at, last_error)
     `)
@@ -267,7 +253,11 @@ Deno.serve(async (req: Request) => {
       admin,
       await findOrder(admin, email, discordId, reference)
     );
-    notifyReceipt("New receipt for an existing order", updated);
+    notifyReceipt("New receipt for an existing order", {
+      ...updated,
+      discord_username: order.discord_username,
+      card_image_path: first(order.product)?.card_image_path,
+    });
 
     return json({ order: updated });
   } catch (error) {

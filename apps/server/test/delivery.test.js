@@ -13,7 +13,7 @@ import {
 import {
   buildOrderEmail,
   buildPurchaseDM,
-  parseStep,
+  pickChannels,
   zipFileName,
 } from "../src/services/messages.js";
 import { createFakeSupabase } from "./fake-supabase.js";
@@ -22,6 +22,8 @@ const USER = "111";
 let tables, delivery, emails, calls, member, context;
 
 beforeEach(() => {
+  // No test may reach the internet.
+  globalThis.fetch = async () => new Response("", { status: 404 });
   emails = [];
   calls = [];
   member = { roles: [] };
@@ -72,6 +74,7 @@ beforeEach(() => {
     },
     discord: {
       getMember: async () => member,
+      getChannels: async () => [],
       addRole: async (user, role) => {
         calls.push(["role", user, role]);
         member.roles.push(role);
@@ -214,26 +217,15 @@ test("messages escape HTML and fit Discord's limit", () => {
     productName: "V1",
     orderReference: "KT",
     downloadUrl: url,
-    steps: Array(40).fill(`SETUP: ${"n".repeat(5000)}`),
     note: "n".repeat(5000),
-    roleAssigned: true,
+    channels: { product: ["1", "2"], help: [] },
     orderPageUrl: "https://shop.ph/order",
   });
-  const [embed] = dm.embeds;
-  const size = JSON.stringify([embed.title, embed.description, embed.fields, embed.footer]).length;
-  assert.ok(size <= 6500 && embed.fields.length <= 25);
-  assert.ok(embed.fields.every((field) => field.value.length <= 1024));
-  assert.ok(embed.description.includes(url));
-  // A button URL over 512 characters makes Discord refuse the whole message.
-  assert.deepEqual(
-    dm.components[0].components.map((button) => button.label),
-    ["My orders", "Get help"]
-  );
-  assert.deepEqual(parseStep("PC SETUP (once): Unzip -> open"), {
-    title: "PC SETUP (once)",
-    text: "Unzip → open",
-  });
-  assert.deepEqual(parseStep("Open: it"), { title: "", text: "Open: it" });
+  const { description } = dm.embeds[0];
+  assert.ok(description.length <= 4096);
+  assert.ok(description.includes(url));
+  assert.ok(description.includes("<#1> <#2>"));
+  assert.ok(!description.includes("Guides and help"));
   assert.equal(zipFileName('A/B: "C"  v1.'), "AB-C-v1.zip");
   assert.equal(zipFileName("///"), "Kapitan-Tambay-Product.zip");
 });
@@ -264,4 +256,42 @@ test("Discord API: unknown member, closed DMs and lost responses", async () => {
     api([new Error("socket")]).sendDM("1", { content: "x" }),
     (error) => !error.uncertain
   );
+});
+
+test("channel links show only what the member can open", () => {
+  const guides = "1580110875618971698";
+  const channel = (id, role, allow = "1024", type = 0, position = 0) => ({
+    id, type, position, permission_overwrites: [{ id: role, allow }],
+  });
+  const channels = [
+    channel("chat", "role-1", "3072", 0, 2),
+    channel("updates", "role-1", "1024", 0, 1),
+    channel("category", "role-1", "1024", 4),
+    channel("other-product", "role-2"),
+    channel("no-view", "role-1", "2048"),
+    channel(guides, "member"),
+  ];
+
+  assert.deepEqual(pickChannels(channels, "role-1", ["member"]), {
+    product: ["updates", "chat"],
+    help: [guides],
+  });
+  assert.deepEqual(pickChannels(channels, null, []), { product: [], help: [] });
+});
+
+test("the product picture is sent inside the email, or left out", async (t) => {
+  tables.products[0].card_image_path = "a.jpeg";
+  delivery.channel = "email";
+  const fetchMock = t.mock.method(globalThis, "fetch", async () =>
+    new Response("img", { headers: { "content-type": "image/jpeg" } }));
+  await run();
+  assert.match(emails[0].html, /src="cid:product"/);
+  assert.deepEqual(emails[0].attachments.map((item) => item.cid), ["banner", "product"]);
+
+  fetchMock.mock.mockImplementation(async () => new Response("", { status: 404 }));
+  delivery.status = "processing";
+  await run();
+  assert.equal(delivery.status, "sent");
+  assert.ok(!emails[1].html.includes("<img"));
+  assert.deepEqual(emails[1].attachments, []);
 });

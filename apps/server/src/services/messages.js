@@ -4,10 +4,8 @@ const SUPPORT = {
   facebook: "https://www.facebook.com/navaarnld/",
 };
 
-// Discord rejects the whole message when a limit is exceeded.
-const EMBED_LIMIT = 6000;
-const FIELD_LIMIT = 1024;
-const BUTTON_URL_LIMIT = 512;
+// The guides-and-tutorial and ticket-area channels.
+const HELP_CHANNELS = ["1580110875618971698", "1528346555298611210"];
 
 export function escapeHtml(value = "") {
   return String(value).replace(/[&<>"']/g, (character) => ({
@@ -30,14 +28,6 @@ export function zipFileName(productName) {
   return `${safeName || "Kapitan-Tambay-Product"}.zip`;
 }
 
-/** "SETUP (once): Unzip it" -> { title: "SETUP (once)", text: "Unzip it" } */
-export function parseStep(step) {
-  const text = String(step).replaceAll("->", "→").trim();
-  const [, label, rest] = text.match(/^([A-Z][^:a-z]*(?:\([^)]*\))?)\s*:\s+(.+)$/s) || [];
-
-  return label ? { title: label, text: rest } : { title: "", text };
-}
-
 function money(amount, currency) {
   return new Intl.NumberFormat("en-PH", {
     style: "currency",
@@ -55,16 +45,16 @@ export function buildOrderEmail({
   amount = null,
   currency = "PHP",
   imageUrl = null,
-  steps = [],
+  bannerUrl = null,
+  guideUrl = null,
   note = "",
   inviteUrl = null,
   discordLinked = false,
   orderPageUrl = null,
 }) {
   const discordText = discordLinked
-    ? "Join our Discord server with the account you connected at checkout. Your product role is added automatically."
+    ? "Your product role and buyer channels are in our server, on the Discord account you connected."
     : "Join our Discord server for support and product updates.";
-  const parsedSteps = steps.map(parseStep);
 
   const button = (url, label, background) => `
               <table role="presentation" cellpadding="0" cellspacing="0" border="0"><tr>
@@ -99,30 +89,24 @@ export function buildOrderEmail({
     <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" bgcolor="#eef1f6">
       <tr><td align="center" style="padding:24px 12px">
         <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" bgcolor="#ffffff" style="max-width:600px;border-radius:14px;overflow:hidden">
-          <tr><td bgcolor="#0b1220" style="padding:20px 32px;${FONT};font-size:17px;font-weight:bold;color:#ffffff">
+          ${bannerUrl ? `<tr><td bgcolor="#f97b0b"><img src="${escapeHtml(bannerUrl)}" width="600" alt="Kapitan Tambay" style="display:block;width:100%;height:auto;border:0;font-size:17px;color:#111827"></td></tr>` : `<tr><td bgcolor="#0b1220" style="padding:20px 32px;${FONT};font-size:17px;font-weight:bold;color:#ffffff">
             KAPITAN <span style="color:#ff9147">TAMBAY</span>
-          </td></tr>${imageUrl ? `
+          </td></tr>`}${imageUrl ? `
           <tr><td bgcolor="#0b1220"><img src="${escapeHtml(imageUrl)}" width="600" alt="${escapeHtml(productName)}" style="display:block;width:100%;height:auto;border:0"></td></tr>` : ""}
           <tr><td style="padding:32px;${FONT};font-size:15px;line-height:1.6;color:#334155">
               <p style="margin:0 0 8px;font-size:14px;font-weight:bold;color:#15803d">✓ Payment approved</p>
               <h1 style="margin:0 0 12px;font-size:26px;line-height:1.25;color:#0f172a">${escapeHtml(productName)} is ready</h1>
               <p style="margin:0 0 24px">Thank you for your purchase. Your files are ready to download.</p>${button(downloadUrl, "Download your product", "#c2410c")}
-              <p style="margin:12px 0 0;font-size:13px;color:#64748b">This link works for 7 days.${orderPageUrl ? ` After that, get a new one from <a href="${escapeHtml(orderPageUrl)}" style="color:#c2410c">My orders</a>.` : ""}</p>
+              <p style="margin:12px 0 0;font-size:13px;color:#64748b">This link works for 7 days.${orderPageUrl ? ` After that, get a new one from <a href="${escapeHtml(orderPageUrl)}" style="color:#c2410c">My orders</a>.` : ""}</p>${guideUrl ? `
+              <p style="margin:16px 0 0"><a href="${escapeHtml(guideUrl)}" style="font-weight:bold;color:#c2410c">Read the setup guide</a></p>` : ""}
           </td></tr>${section(`
               ${heading("Order summary")}
               <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0">${row("Product", productName)}${row("Order reference", orderReference)}${amount === null ? "" : row("Paid", money(amount, currency))}
-              </table>`)}${parsedSteps.length ? section(`
-              ${heading("Get started")}
-              <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0">${parsedSteps.map((step, index) => `
-                <tr>
-                  <td valign="top" width="40" style="padding:0 0 18px;${FONT};font-size:18px;font-weight:bold;color:#c2410c">${index + 1}</td>
-                  <td style="padding:0 0 18px;${FONT};font-size:14px;line-height:1.6;color:#334155;word-break:break-word">${step.title ? `<strong style="color:#0f172a">${escapeHtml(step.title)}</strong><br>` : ""}${escapeHtml(step.text)}</td>
-                </tr>`).join("")}
-              </table>`) : ""}${note ? section(`
+              </table>`)}${note ? section(`
               ${heading("Note from the store")}
               <p style="margin:0">${escapeHtml(note).replace(/\n/g, "<br>")}</p>`) : ""}${inviteUrl ? section(`
-              ${heading("Join the Discord server")}
-              <p style="margin:0 0 18px">${discordText}</p>${button(inviteUrl, "Join Discord", "#4752c4")}`) : ""}${section(`
+              ${heading("Discord")}
+              <p style="margin:0 0 18px">${discordText}</p>${button(inviteUrl, discordLinked ? "Open Discord" : "Join Discord", "#4752c4")}`) : ""}${section(`
               ${heading("Need help?")}
               <p style="margin:0">Reply to this email, or message us on <a href="${SUPPORT.discord}" style="color:#c2410c">Discord</a> or <a href="${SUPPORT.facebook}" style="color:#c2410c">Facebook</a>. Include your order reference: <strong>${escapeHtml(orderReference)}</strong></p>`)}
         </table>
@@ -138,10 +122,7 @@ export function buildOrderEmail({
     `Download your product (link works for 7 days):\n${downloadUrl}`,
     `Product: ${productName}\nOrder reference: ${orderReference}` +
       (amount === null ? "" : `\nPaid: ${money(amount, currency)}`),
-    parsedSteps.length &&
-      `Get started:\n${parsedSteps
-        .map((step, index) => `${index + 1}. ${step.title ? `${step.title}: ` : ""}${step.text}`)
-        .join("\n")}`,
+    guideUrl && `Setup guide:\n${guideUrl}`,
     note && `Note from the store:\n${note}`,
     inviteUrl && `${discordText}\n${inviteUrl}`,
     orderPageUrl && `Need a new download link? Open My orders:\n${orderPageUrl}`,
@@ -155,23 +136,41 @@ export function buildOrderEmail({
   };
 }
 
-const clip = (text, limit) =>
-  text.length > limit ? `${text.slice(0, limit - 1)}…` : text;
-
 /** Link buttons in one row. Discord allows 5, each with a URL up to 512. */
 function linkButtons(links) {
   const buttons = links
-    .filter(([, url]) => url && url.length <= BUTTON_URL_LIMIT)
+    .filter(([, url]) => url)
     .map(([label, url]) => ({ type: 2, style: 5, label, url }));
 
-  return buttons.length ? [{ type: 1, components: buttons }] : [];
+  return [{ type: 1, components: buttons }];
 }
 
-const embedLength = (embed) =>
-  embed.title.length +
-  embed.description.length +
-  embed.footer.text.length +
-  embed.fields.reduce((sum, field) => sum + field.name.length + field.value.length, 0);
+const VIEW_CHANNEL = 1024n;
+const CATEGORY = 4;
+
+/**
+ * Channels the member can open: the product's own (opened by its role),
+ * then the shared guide and ticket channels.
+ */
+export function pickChannels(channels, productRoleId, memberRoles) {
+  const opensFor = (channel, roleIds) =>
+    channel.permission_overwrites.some(
+      (item) => roleIds.includes(item.id) && BigInt(item.allow) & VIEW_CHANNEL
+    );
+  const visible = channels
+    .filter((channel) => channel.type !== CATEGORY)
+    .sort((a, b) => a.position - b.position);
+
+  return {
+    product: visible
+      .filter((channel) => productRoleId && opensFor(channel, [productRoleId]))
+      .map((channel) => channel.id),
+    help: visible
+      .filter((channel) =>
+        HELP_CHANNELS.includes(channel.id) && opensFor(channel, memberRoles))
+      .map((channel) => channel.id),
+  };
+}
 
 /** Returns a Discord message body. */
 export function buildPurchaseDM({
@@ -181,53 +180,34 @@ export function buildPurchaseDM({
   amount = null,
   currency = "PHP",
   imageUrl = null,
-  steps = [],
   note = "",
-  roleAssigned,
+  channels = { product: [], help: [] },
   orderPageUrl = null,
 }) {
+  const links = (ids) => ids.slice(0, 5).map((id) => `<#${id}>`).join(" ");
+
   const embed = {
     color: BRAND_COLOR,
-    title: clip(`${productName} is ready`, 256),
+    title: `${productName} is ready`.slice(0, 256),
+    // The download URL is too long for a Discord button.
     description: [
-      "Your payment is approved. Thank you for your purchase!",
-      `### [Download your product](${downloadUrl})`,
-      `This link works for 7 days.${orderPageUrl ? " After that, get a new one from My orders." : ""}`,
-    ].join("\n"),
-    fields: [
-      { name: "Order reference", value: `\`${orderReference}\``, inline: true },
-    ],
-    footer: { text: "Kapitan Tambay" },
-    timestamp: new Date().toISOString(),
+      `### [Download your files](${downloadUrl})`,
+      channels.product.length && `**Your channels**\n${links(channels.product)}`,
+      channels.help.length && `**Guides and help**\n${links(channels.help)}`,
+      note && `**Note from the store**\n${note.slice(0, 1000)}`,
+    ].filter(Boolean).join("\n\n"),
+    footer: {
+      text: [orderReference, amount !== null && money(amount, currency)]
+        .filter(Boolean)
+        .join(" · "),
+    },
   };
 
   if (imageUrl) embed.image = { url: imageUrl };
-  if (amount !== null) {
-    embed.fields.push({ name: "Paid", value: money(amount, currency), inline: true });
-  }
-  if (roleAssigned) {
-    embed.fields.push({ name: "Server role", value: "Added to your account", inline: true });
-  }
-
-  const extras = [
-    ...(note ? [{ name: "Note from the store", value: clip(note, FIELD_LIMIT) }] : []),
-    ...steps.map(parseStep).map((step, index) => ({
-      name: clip(`${index + 1}. ${step.title || "Step"}`, 256),
-      value: clip(step.text, FIELD_LIMIT),
-    })),
-  ];
-
-  // Setup steps are dropped before the download link ever is.
-  for (const field of extras) {
-    if (embed.fields.length === 25) break;
-    if (embedLength(embed) + field.name.length + field.value.length > EMBED_LIMIT) break;
-    embed.fields.push(field);
-  }
 
   return {
     embeds: [embed],
     components: linkButtons([
-      ["Download", downloadUrl],
       ["My orders", orderPageUrl],
       ["Get help", SUPPORT.discord],
     ]),
@@ -241,11 +221,9 @@ export function buildWelcomeMessage(userId, storeUrl = null) {
     embeds: [{
       color: BRAND_COLOR,
       title: "Welcome to Kapitan Tambay!",
-      description: [
-        "AI skills for making animated videos, plus a community to help you use them.",
-        "**Already bought something?** If you connected this Discord account at checkout, your role is added automatically once your payment is approved.",
-      ].join("\n\n"),
-      footer: { text: "Kapitan Tambay" },
+      description:
+        "Bought something? Your role and buyer channels open once your payment is approved.",
+      ...(storeUrl && { image: { url: `${storeUrl}/images/email-banner.jpg` } }),
     }],
     components: linkButtons([
       ["Visit the store", storeUrl],

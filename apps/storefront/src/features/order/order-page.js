@@ -3,6 +3,7 @@ import "../../styles/checkout.css";
 import "../../styles/order.css";
 import { createClient } from "@supabase/supabase-js";
 import { toast } from "../../toast.js";
+import { connectDiscord, joinServerAfterConnect } from "../discord/connect.js";
 import {
   getCurrentOrder,
   getRecentOrders,
@@ -194,7 +195,7 @@ function renderPage() {
   $("#order-history").addEventListener("click", (event) => {
     const order = event.target.closest("[data-order]");
     if (order) openFromHistory(order);
-    if (event.target.closest("[data-connect]")) connectDiscord(event.target);
+    if (event.target.closest("[data-connect]")) startDiscordSignIn(event.target);
   });
 }
 
@@ -207,16 +208,10 @@ async function getDiscordSession() {
     : null;
 }
 
-async function connectDiscord(button) {
+async function startDiscordSignIn(button) {
   button.disabled = true;
 
-  const { error } = await supabase.auth.signInWithOAuth({
-    provider: "discord",
-    options: {
-      redirectTo: `${window.location.origin}/order`,
-      scopes: "identify",
-    },
-  });
+  const { error } = await connectDiscord(supabase, `${window.location.origin}/order`);
 
   if (error) {
     console.error("Discord OAuth failed:", error);
@@ -231,7 +226,7 @@ async function showHistory() {
   if (!(await getDiscordSession())) {
     history.innerHTML = `
       <h2>Order history</h2>
-      <p>Connect the Discord account you used at checkout to see all your orders and references.</p>
+      <p>Connect the Discord account you used at checkout to see all your orders and references. Connecting also adds you to our Discord server.</p>
       <button class="kt-order-discord" type="button" data-connect>Continue with Discord</button>`;
     return;
   }
@@ -504,6 +499,7 @@ function sendReceipt(event) {
 }
 
 renderPage();
+getDiscordSession().then(joinServerAfterConnect);
 
 // Coming from checkout or reloading the page: show the order straight away.
 const current = getCurrentOrder();

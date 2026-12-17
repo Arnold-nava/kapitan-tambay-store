@@ -155,9 +155,9 @@ p {
   place-items: center;
   border: 1px solid rgba(255, 255, 255, .15);
   border-radius: 12px;
-  background: linear-gradient(145deg, #ff9147, #e65e12);
+  background: url("/images/logo.png") center / cover;
+  color: transparent;
   box-shadow: 0 7px 22px rgba(244, 119, 33, .2);
-  color: #fff;
   font-family: "Space Grotesk", sans-serif;
   font-size: 14px;
   font-weight: 800;

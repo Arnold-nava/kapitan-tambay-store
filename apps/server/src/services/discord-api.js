@@ -54,6 +54,10 @@ export function createDiscordApi({ token, guildId, fetchImpl = fetch }) {
       }
     },
 
+    async getChannels() {
+      return request("GET", `/guilds/${guildId}/channels`);
+    },
+
     async addRole(userId, roleId) {
       await request(
         "PUT",

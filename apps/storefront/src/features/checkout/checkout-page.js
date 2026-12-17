@@ -2,6 +2,7 @@ import "../../styles/storefront.css";
 import "../../styles/checkout.css";
 import { createClient } from "@supabase/supabase-js";
 import { toast } from "../../toast.js";
+import { connectDiscord, joinServerAfterConnect } from "../discord/connect.js";
 import { rememberOrder, setCurrentOrder } from "../order/recent-orders.js";
 
 const $ = (selector, root = document) => root.querySelector(selector);
@@ -218,7 +219,7 @@ function renderPage() {
                     <div class="kt-discord-copy">
                       <strong>Discord account</strong>
                       <p id="discord-status">
-                        Optional. Connect your account for Discord delivery.
+                        Optional. Connecting adds you to our Discord server. Your product role follows after approval.
                       </p>
                     </div>
                   </div>
@@ -777,7 +778,7 @@ function renderDiscordState() {
   `;
 
   status.textContent =
-    "Optional. Connect your account for Discord delivery.";
+    "Optional. Connecting adds you to our Discord server. Your product role follows after approval.";
 
   status.classList.remove("is-connected");
 }
@@ -803,13 +804,7 @@ async function startDiscordSignIn(button) {
   const redirectTo =
     `${window.location.origin}/checkout?slug=${encodeURIComponent(product.slug)}`;
 
-  const { error } = await supabase.auth.signInWithOAuth({
-    provider: "discord",
-    options: {
-      redirectTo,
-      scopes: "identify"
-    }
-  });
+  const { error } = await connectDiscord(supabase, redirectTo);
 
   if (error) {
     console.error("Discord OAuth failed:", error);
@@ -1161,6 +1156,7 @@ async function initialize() {
     }
 
     discordSession = data?.session || null;
+    joinServerAfterConnect(discordSession);
 
     renderPage();
 

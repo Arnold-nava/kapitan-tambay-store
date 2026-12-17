@@ -8,6 +8,7 @@ import { startDiscordBot } from "./discord-bot.js";
 import {
   buildOrderEmail,
   buildPurchaseDM,
+  pickChannels,
   zipFileName,
 } from "./messages.js";
 
@@ -67,7 +68,7 @@ async function loadDeliveryDetails(supabase, delivery) {
   const [productResult, customerResult] = await Promise.all([
     supabase
       .from("products")
-      .select("name, zip_storage_path, discord_role_id, delivery_note, instructions, card_image_path")
+      .select("name, slug, zip_storage_path, discord_role_id, delivery_note, card_image_path")
       .eq("id", order.product_id)
       .single(),
     supabase
@@ -105,10 +106,46 @@ async function messageDetails({ supabase, config }, details) {
     imageUrl: config.storeUrl && original
       ? `${config.storeUrl}/_vercel/image?url=${encodeURIComponent(original)}&w=640&q=75`
       : null,
-    steps: Array.isArray(product.instructions) ? product.instructions : [],
     note: product.delivery_note || "",
     orderPageUrl: config.storeUrl && `${config.storeUrl}/order`,
   };
+}
+
+/**
+ * Travels inside the email, because mail apps can fail to load linked
+ * pictures. Returns null on any problem: the order matters more.
+ */
+async function loadPicture(url, cid) {
+  if (!url) return null;
+
+  try {
+    const response = await fetch(url, { signal: AbortSignal.timeout(15_000) });
+    const contentType = response.headers.get("content-type") || "";
+    if (!response.ok || !contentType.startsWith("image/")) {
+      throw new Error(`HTTP ${response.status} ${contentType}`);
+    }
+
+    return {
+      filename: `${cid}.${contentType.split("/")[1].split(";")[0]}`,
+      content: Buffer.from(await response.arrayBuffer()),
+      contentType,
+      contentDisposition: "inline",
+      cid,
+    };
+  } catch (error) {
+    console.error(`Could not load the ${cid} picture:`, error.message);
+    return null;
+  }
+}
+
+/** Channel links are a bonus, so a failure never blocks the delivery. */
+async function loadChannels(discord, roleId, member) {
+  try {
+    return pickChannels(await discord.getChannels(), roleId, member.roles);
+  } catch (error) {
+    console.error("Could not load the Discord channels:", error.message);
+    return undefined;
+  }
 }
 
 async function createDownloadUrl(supabase, { product, productName }) {
@@ -148,8 +185,19 @@ async function deliverEmail({ supabase, mailer, config }, delivery, details) {
 
   const { order, product } = details;
 
+  const shown = await messageDetails({ supabase, config }, details);
+  const [banner, picture] = await Promise.all([
+    loadPicture(config.storeUrl && `${config.storeUrl}/images/email-banner.jpg`, "banner"),
+    loadPicture(shown.imageUrl, "product"),
+  ]);
+
   const message = buildOrderEmail({
-    ...(await messageDetails({ supabase, config }, details)),
+    ...shown,
+    bannerUrl: banner && "cid:banner",
+    imageUrl: picture && "cid:product",
+    guideUrl: config.storeUrl && product.slug
+      ? `${config.storeUrl}/#product/${encodeURIComponent(product.slug)}`
+      : null,
     inviteUrl: config.discordInviteUrl,
     discordLinked: Boolean(order.discord_user_id && product.discord_role_id),
   });
@@ -169,6 +217,7 @@ async function deliverEmail({ supabase, mailer, config }, delivery, details) {
       replyTo: config.emailReplyTo,
       to: recipient,
       messageId: `<order-${delivery.id}-${Date.now()}@${messageIdDomain(config)}>`,
+      attachments: [banner, picture].filter(Boolean),
       ...message,
     });
 
@@ -209,7 +258,7 @@ async function deliverDiscord({ supabase, discord, config }, delivery, details) 
 
   const message = buildPurchaseDM({
     ...(await messageDetails({ supabase, config }, details)),
-    roleAssigned: Boolean(roleId),
+    channels: await loadChannels(discord, roleId, member),
   });
 
   // Persisted before sending, so a crash cannot cause a duplicate DM.
