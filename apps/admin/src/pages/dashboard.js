@@ -231,8 +231,13 @@ export async function renderDashboard(app, user) {
   }
 
   function openReview(orderId) {
-    const order = orders.find((item) => item.id === orderId);
-    if (!order) return;
+   const order = orders.find(
+  (item) => item.id === button.dataset.reviewOrder
+);
+
+if (order) {
+  modalContainer.innerHTML = renderReviewModal(order);
+}
 
     modalContainer.innerHTML = renderReviewModal(order);
 

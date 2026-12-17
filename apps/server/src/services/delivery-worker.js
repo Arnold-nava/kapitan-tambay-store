@@ -273,7 +273,7 @@ async function markSent(supabase, delivery, messageId) {
 }
 
 async function markSkipped(supabase, delivery, reason) {
-  const { error } = await supabase
+  const { data, error } = await supabase
     .from("deliveries")
     .update({
       status: "skipped",
@@ -282,9 +282,18 @@ async function markSkipped(supabase, delivery, reason) {
       next_attempt_at: null,
       updated_at: new Date().toISOString(),
     })
-    .eq("id", delivery.id);
+    .eq("id", delivery.id)
+    .eq("status", "processing")
+    .select("id")
+    .maybeSingle();
 
   if (error) throw error;
+
+  if (!data) {
+    console.warn(
+      `Delivery ${delivery.id} was not skipped because its status changed.`
+    );
+  }
 }
 
 
