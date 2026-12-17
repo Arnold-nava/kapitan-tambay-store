@@ -13,6 +13,7 @@ import {
 import {
   buildOrderEmail,
   buildPurchaseDM,
+  parseStep,
   zipFileName,
 } from "../src/services/messages.js";
 import { createFakeSupabase } from "./fake-supabase.js";
@@ -206,18 +207,33 @@ test("messages escape HTML and fit Discord's limit", () => {
     downloadUrl: "https://a.test/?a=1&b=2",
   });
   assert.ok(!email.html.includes("<b>x</b>"));
-  assert.ok(!email.html.includes("Discord"));
+  assert.ok(!email.html.includes("Join Discord"));
 
   const url = `https://a.test/${"u".repeat(600)}`;
   const dm = buildPurchaseDM({
     productName: "V1",
     orderReference: "KT",
     downloadUrl: url,
+    steps: Array(40).fill(`SETUP: ${"n".repeat(5000)}`),
     note: "n".repeat(5000),
     roleAssigned: true,
+    orderPageUrl: "https://shop.ph/order",
   });
-  assert.ok(dm.length <= 2000);
-  assert.ok(dm.includes(url));
+  const [embed] = dm.embeds;
+  const size = JSON.stringify([embed.title, embed.description, embed.fields, embed.footer]).length;
+  assert.ok(size <= 6500 && embed.fields.length <= 25);
+  assert.ok(embed.fields.every((field) => field.value.length <= 1024));
+  assert.ok(embed.description.includes(url));
+  // A button URL over 512 characters makes Discord refuse the whole message.
+  assert.deepEqual(
+    dm.components[0].components.map((button) => button.label),
+    ["My orders", "Get help"]
+  );
+  assert.deepEqual(parseStep("PC SETUP (once): Unzip -> open"), {
+    title: "PC SETUP (once)",
+    text: "Unzip → open",
+  });
+  assert.deepEqual(parseStep("Open: it"), { title: "", text: "Open: it" });
   assert.equal(zipFileName('A/B: "C"  v1.'), "AB-C-v1.zip");
   assert.equal(zipFileName("///"), "Kapitan-Tambay-Product.zip");
 });
@@ -237,15 +253,15 @@ test("Discord API: unknown member, closed DMs and lost responses", async () => {
   assert.equal(await api([[404, { code: 10007 }]]).getMember("1"), null);
   await assert.rejects(api([[403, { code: 50001 }]]).getMember("1"));
   assert.deepEqual(
-    await api([[200, { id: "c" }], [403, { code: 50007 }]]).sendDM("1", "x"),
+    await api([[200, { id: "c" }], [403, { code: 50007 }]]).sendDM("1", { content: "x" }),
     { sent: false }
   );
   await assert.rejects(
-    api([[200, { id: "c" }], new Error("socket")]).sendDM("1", "x"),
+    api([[200, { id: "c" }], new Error("socket")]).sendDM("1", { content: "x" }),
     (error) => error.uncertain === true
   );
   await assert.rejects(
-    api([new Error("socket")]).sendDM("1", "x"),
+    api([new Error("socket")]).sendDM("1", { content: "x" }),
     (error) => !error.uncertain
   );
 });

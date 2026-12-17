@@ -175,6 +175,7 @@ function renderPage() {
         <p class="kt-order-help">
           Need help? Read the <a href="/#faq">FAQ</a> or
           <a href="https://discord.com/users/911546860320227328" target="_blank" rel="noopener noreferrer">message us on Discord</a>
+          or <a href="https://www.facebook.com/navaarnld/" target="_blank" rel="noopener noreferrer">Facebook</a>
           with your order reference.
         </p>
       </main>

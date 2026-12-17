@@ -1,4 +1,17 @@
 {
+  "images": {
+    "sizes": [
+      640
+    ],
+    "minimumCacheTTL": 2678400,
+    "remotePatterns": [
+      {
+        "protocol": "https",
+        "hostname": "zoerojsuuhxsvunljpmt.supabase.co",
+        "pathname": "/storage/v1/object/public/product-images/**"
+      }
+    ]
+  },
   "rewrites": [
     {
       "source": "/checkout",
