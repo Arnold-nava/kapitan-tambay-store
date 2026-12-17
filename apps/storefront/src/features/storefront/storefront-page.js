@@ -1,5 +1,6 @@
 
 import "../../styles/storefront.css";
+import "../../styles/catalog.css";
 import { createClient } from "@supabase/supabase-js";
 
 const $ = (selector, root = document) => root.querySelector(selector);
@@ -466,103 +467,42 @@ function renderProducts() {
 
   productGrid.innerHTML = products.map(product => {
     const image = publicFile("product-images", product.card_image_path);
-    const features = Array.isArray(product.features)
-      ? product.features.slice(0, 4)
-      : [];
-
-    const version = product.version_label
-      ? escapeHTML(product.version_label)
-      : "";
+    const href = `#product/${encodeURIComponent(product.slug)}`;
+    const discounted = product.discount_price != null;
 
     return `
-      <article class="product-card dynamic-product-card">
-        <div class="dynamic-product-image">
+      <article class="product-card">
+        <div class="product-card-image">
           ${
             image
-              ? `<img src="${escapeHTML(image)}"
-                   alt="${escapeHTML(product.name)}"
-                   loading="lazy">`
-              : `<div class="dynamic-product-placeholder">
-                   <span>KT</span>
-                   <small>${version}</small>
-                 </div>`
+              ? `<img src="${escapeHTML(image)}" alt="" loading="lazy">`
+              : `<div class="dynamic-product-placeholder"><span>KT</span></div>`
           }
 
-          ${version
-            ? `<span class="dynamic-product-version">${version}</span>`
+          ${product.is_featured
+            ? `<span class="product-card-featured">Featured</span>`
             : ""}
-
-          ${
-            product.is_featured
-              ? `<span class="dynamic-featured">FEATURED</span>`
-              : ""
-          }
         </div>
 
-        <div class="product-content">
-          <div class="product-meta">
-            ${version ? `<span class="version-tag">${version}</span>` : ""}
-            <span class="digital-tag"><i></i> DIGITAL DOWNLOAD</span>
-          </div>
-
+        <div class="product-card-body">
           <h3>${escapeHTML(product.name)}</h3>
 
-          <p class="product-description">
-            ${escapeHTML(product.short_description || product.description || "")}
-          </p>
+          <p>${escapeHTML(product.short_description || product.description || "")}</p>
 
-          ${
-            Array.isArray(product.supported_tools) &&
-            product.supported_tools.length
-              ? `<div class="supported-tools">
-                  ${product.supported_tools.slice(0, 3).map(tool =>
-                    `<span>${escapeHTML(tool)}</span>`
-                  ).join("")}
-                </div>`
-              : ""
-          }
+          <div class="product-card-footer">
+            <div class="product-card-price">
+              <strong>${money(product.discount_price ?? product.price, product.currency)}</strong>
+              ${discounted
+                ? `<s>${money(product.price, product.currency)}</s>`
+                : ""}
+            </div>
 
-          <div class="price-line">
-            <strong>
-              ${money(product.discount_price ?? product.price, product.currency)}
-            </strong>
-
-            ${
-              product.discount_price != null
-                ? `<span class="old-price">${money(product.price, product.currency)}</span>`
-                : `<span>One-time payment</span>`
-            }
-          </div>
-
-          ${
-            features.length
-              ? `<div class="feature-list">
-                  ${features.map(feature =>
-                    `<div><i>✓</i> ${escapeHTML(feature)}</div>`
-                  ).join("")}
-                </div>`
-              : ""
-          }
-
-          <div class="card-actions">
-            <button class="btn btn-primary buy-button"
-              data-product-slug="${escapeHTML(product.slug)}">
-              Buy now <span>↗</span>
-            </button>
-
-            <button class="btn btn-card-secondary detail-button"
-              data-product-slug="${escapeHTML(product.slug)}">
+            <a class="btn btn-primary product-card-link"
+              href="${escapeHTML(href)}"
+              data-product-slug="${escapeHTML(product.slug)}"
+              aria-label="View details: ${escapeHTML(product.name)}">
               View details
-            </button>
-
-            ${
-              samples.some(sample => sample.product_id === product.id)
-                ? `<button class="btn btn-card-secondary samples-button"
-                    data-product-slug="${escapeHTML(product.slug)}">
-                    Watch samples
-                  </button>`
-                : ""
-            }
+            </a>
           </div>
         </div>
       </article>
@@ -647,7 +587,7 @@ function updateSampleCount() {
 
   if (count) {
     count.textContent =
-      `${visible} sample ${visible === 1 ? "slot" : "slots"}`;
+      `${visible} ${visible === 1 ? "sample" : "samples"}`;
   }
 }
 
@@ -676,13 +616,19 @@ function applySampleFilter(filter) {
 function renderSamples() {
   const filterTabs = $("#sample-filter-tabs");
 
+  const withSamples = products.filter(product =>
+    samples.some(sample => sample.product_id === product.id)
+  );
+
   if (filterTabs) {
+    // One tab would do the same as "All".
+    filterTabs.hidden = withSamples.length < 2;
     filterTabs.innerHTML = `
       <button class="filter-tab active"
         data-sample-filter="all"
         aria-pressed="true">All</button>
 
-      ${products.map(product => `
+      ${withSamples.map(product => `
         <button class="filter-tab"
           data-sample-filter="${product.id}"
           aria-pressed="false">
@@ -1129,7 +1075,7 @@ function renderProductDetails(product) {
         <div class="purchase-includes">
           <div>
             <span class="purchase-includes-icon">↓</span>
-            <p>A ZIP file you download from your account</p>
+            <p>ZIP download link sent to your email</p>
           </div>
 
           ${
@@ -1148,18 +1094,24 @@ function renderProductDetails(product) {
 
           <div>
             <span class="purchase-includes-icon">✓</span>
-            <p>Tied to your Discord account</p>
+            <p>Product role in our Discord server when you connect your account</p>
           </div>
         </div>
 
         <p class="purchase-support">
-          Questions? Message us on Messenger or our Facebook page.
+          Questions?
+          <a href="https://discord.gg/HsReNR9Fxz" target="_blank" rel="noopener noreferrer">Ask us on Discord</a>.
         </p>
 
         <div id="purchase-checkout" hidden>
           ${renderCheckout(product)}
         </div>
       </aside>
+    </div>
+
+    <div class="mobile-buy-bar">
+      <strong>${money(product.discount_price ?? product.price, product.currency)}</strong>
+      <button type="button" class="btn btn-primary" data-buy-now>Buy now</button>
     </div>
   `;
 
@@ -1243,7 +1195,7 @@ function renderProductDetails(product) {
     if (section !== detailSection) section.hidden = true;
   });
 
-  window.scrollTo({ top: 0, behavior: "smooth" });
+  window.scrollTo({ top: 0, behavior: "instant" });
 }
 
 function openProduct(product) {
@@ -1391,22 +1343,18 @@ $("#nav-discord-connect")?.addEventListener("click", event => {
 // PRODUCT BUTTONS
 
 productGrid?.addEventListener("click", event => {
-  const buyButton = event.target.closest(".buy-button");
-  const detailButton = event.target.closest(".detail-button");
-  const samplesButton = event.target.closest(".samples-button");
+  const link = event.target.closest(".product-card-link");
 
-  if (buyButton || detailButton) {
-    const slug = (buyButton || detailButton).dataset.productSlug;
-    const product = products.find(item => item.slug === slug);
+  // Leave "open in new tab" clicks to the browser.
+  if (!link || event.ctrlKey || event.metaKey || event.shiftKey) return;
 
-    if (product) openProduct(product);
-  }
+  const product = products.find(
+    item => item.slug === link.dataset.productSlug
+  );
 
-  if (samplesButton) {
-    $("#samples")?.scrollIntoView({
-      behavior: "smooth",
-      block: "start"
-    });
+  if (product) {
+    event.preventDefault();
+    openProduct(product);
   }
 });
 
@@ -1433,6 +1381,24 @@ function scrollSamples(direction) {
   sampleTrack.scrollBy({
     left: direction * (first.getBoundingClientRect().width + 18),
     behavior: "smooth"
+  });
+}
+
+// Hide the arrows when every sample already fits.
+if (sampleTrack) {
+  const arrows = $("#samples .carousel-arrows");
+  const update = () => {
+    if (arrows) {
+      arrows.hidden = sampleTrack.scrollWidth <= sampleTrack.clientWidth + 1;
+    }
+  };
+
+  new ResizeObserver(update).observe(sampleTrack);
+  new MutationObserver(update).observe(sampleTrack, {
+    attributes: true,
+    attributeFilter: ["hidden"],
+    childList: true,
+    subtree: true
   });
 }
 

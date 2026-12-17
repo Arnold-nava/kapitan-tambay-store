@@ -3139,3 +3139,20 @@ button:disabled {
     padding: 18px;
   }
 }
+
+/* SALES, CUSTOMERS, DELIVERIES, ACTIVITY */
+
+.insights-section + .insights-section {
+  margin-top: 25px;
+}
+
+.table-detail {
+  display: block;
+  width: 260px;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+
+[data-body] .stat-card strong {
+  font-size: clamp(18px, 2vw, 28px);
+}

@@ -4,13 +4,16 @@ export function renderReviewModal(order) {
   const payment = getRelatedRecord(order.payment);
 
   const status = String(order.status || "unknown");
-  const canReview = status === "pending_review";
+  const waitingForReceipt =
+    status === "pending_review" &&
+    payment.status === "resubmission_requested";
+  const canReview = status === "pending_review" && !waitingForReceipt;
 
   const reference = escapeHTML(order.order_reference || "—");
   const email = escapeHTML(customer.email || "—");
 
-  const discordName = customer.discord_username
-    ? escapeHTML(customer.discord_username)
+  const discordName = order.discord_username
+    ? escapeHTML(order.discord_username)
     : "Not linked";
 
   const productName = escapeHTML(order.product_name_snapshot || "—");
@@ -120,7 +123,7 @@ export function renderReviewModal(order) {
                 class="review-note-label"
                 for="review-note"
               >
-                Admin note <span>(optional)</span>
+                Note <span>(optional; the customer sees it if you reject or ask for a new receipt)</span>
               </label>
 
               <textarea
@@ -165,8 +168,11 @@ export function renderReviewModal(order) {
             `
             : `
               <p class="receipt-missing">
-                This order has already been reviewed.
-                No further action is available.
+                ${
+                  waitingForReceipt
+                    ? "Waiting for the customer to upload a new receipt on their order page (/order). They are not notified automatically, so please message them."
+                    : "This order has already been reviewed. No further action is available."
+                }
               </p>
             `
         }

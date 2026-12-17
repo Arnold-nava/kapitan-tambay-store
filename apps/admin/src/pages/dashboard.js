@@ -6,6 +6,7 @@ import { renderOrderTable } from "../components/order-table.js";
 import { renderReviewModal } from "../components/review-modal.js";
 import { renderProductsPage } from "./products.js";
 import { renderPaymentMethodsPage } from "./payment-methods.js";
+import { INSIGHT_PAGES, renderInsightsPage } from "./insights.js";
 
 export async function renderDashboard(app, user) {
   app.innerHTML = `
@@ -157,6 +158,10 @@ export async function renderDashboard(app, user) {
           <section id="payment-methods-page" class="admin-page" hidden>
             <div id="payment-methods-page-content"></div>
           </section>
+
+          ${INSIGHT_PAGES.map((page) => `
+            <section id="${page}-page" class="admin-page" hidden></section>
+          `).join("")}
         </div>
       </main>
     </div>
@@ -301,7 +306,13 @@ export async function renderDashboard(app, user) {
   refreshOrdersPage.addEventListener("click", loadOrders);
 
  async function navigateTo(page) {
-  const validPages = ["overview", "orders", "products", "payment-methods"];
+  const validPages = [
+    "overview",
+    "orders",
+    "products",
+    "payment-methods",
+    ...INSIGHT_PAGES,
+  ];
   if (!validPages.includes(page)) return;
 
   app.querySelectorAll("[data-page]").forEach(button => {
@@ -317,6 +328,10 @@ export async function renderDashboard(app, user) {
     pageName.textContent = page === "payment-methods"
       ? "Payment methods"
       : page.charAt(0).toUpperCase() + page.slice(1);
+  }
+
+  if (INSIGHT_PAGES.includes(page)) {
+    await renderInsightsPage(app.querySelector(`#${page}-page`), page);
   }
 
   if (page === "products" && !productsContainer.dataset.loaded) {

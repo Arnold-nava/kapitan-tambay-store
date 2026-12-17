@@ -13,9 +13,16 @@ dotenv.config({
 });
 
 // Load application modules only after environment variables are available.
-const [{ default: app }, { startDeliveryWorker }] = await Promise.all([
+const [
+  { default: app },
+  { startDeliveryWorker },
+  { sendAlert },
+  { getConfig },
+] = await Promise.all([
   import("./app.js"),
   import("./services/delivery-worker.js"),
+  import("./services/alerts.js"),
+  import("./config.js"),
 ]);
 
 const port = Number(process.env.PORT || 3000);
@@ -26,13 +33,27 @@ const server = app.listen(port, () => {
   console.log(`KAPITAN TAMBAY API listening on port ${port}`);
 });
 
-function shutdown() {
-  stopDeliveryWorker();
+let shuttingDown = false;
 
-  server.close(() => {
-    process.exit(0);
-  });
+async function shutdown() {
+  if (shuttingDown) return;
+  shuttingDown = true;
+
+  // Do not let a stuck connection block the host from restarting us.
+  setTimeout(() => process.exit(1), 45_000).unref();
+
+  server.close();
+  await stopDeliveryWorker();
+  process.exit(0);
 }
 
 process.on("SIGINT", shutdown);
 process.on("SIGTERM", shutdown);
+
+process.on("unhandledRejection", (error) => {
+  console.error("Unhandled rejection:", error);
+  void sendAlert(
+    getConfig().alertWebhookUrl,
+    `Server error: ${error?.message || error}`
+  );
+});

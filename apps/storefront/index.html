@@ -16,6 +16,20 @@
       href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700;800&family=Space+Grotesk:wght@400;500;600;700&display=swap"
       rel="stylesheet"
     />
+    <link rel="stylesheet" href="/src/styles/storefront.css" />
+    <link rel="stylesheet" href="/src/styles/catalog.css" />
+
+    <!-- Checkout and order pages reuse this file. Do not flash the home page. -->
+    <style>
+      .other-page body {
+        visibility: hidden;
+      }
+    </style>
+    <script>
+      if (location.pathname !== "/" && location.pathname !== "/index.html") {
+        document.documentElement.classList.add("other-page");
+      }
+    </script>
   </head>
 
   <body>
@@ -47,6 +61,7 @@
         <a href="#samples">Samples</a>
         <a href="#how-it-works">How it works</a>
         <a href="#faq">FAQ</a>
+        <a href="/order">Track order</a>
 
         <div class="nav-account">
           <button
@@ -180,26 +195,22 @@
       </section>
 
       <!-- PRODUCTS -->
-      <section class="section wrap" id="products">
+      <section class="section wrap split-section" id="products">
         <div class="section-heading">
           <div>
-            <p class="eyebrow">01 / THE COLLECTION</p>
+            <p class="eyebrow">THE COLLECTION</p>
             <h2>Choose your skill.</h2>
             <p class="section-intro">
-              Explore our collection of AI skills and find the workflow that
-              fits your setup.
+              Pick the version that fits your setup. Pay once, then get your
+              download link by email after we check your payment.
             </p>
           </div>
-          <span class="heading-index">DIGITAL PRODUCTS / 001—002</span>
         </div>
 
         <div class="product-grid" id="product-grid">
           <div class="catalog-loading">Loading products...</div>
         </div>
 
-        <p class="purchase-note">
-          Secure your purchase through manual payment verification.
-        </p>
       </section>
 
       <section class="product-detail-section" id="product-detail" hidden>
@@ -214,10 +225,10 @@
 
       <!-- SAMPLES -->
       <section class="section samples-section" id="samples">
-        <div class="wrap">
+        <div class="wrap split-section">
           <div class="section-heading">
             <div>
-              <p class="eyebrow">02 / SEE IT IN ACTION</p>
+              <p class="eyebrow">SEE IT IN ACTION</p>
               <h2>Made with the skills.</h2>
               <p class="section-intro">
                 Watch actual output examples before choosing your version.
@@ -234,6 +245,8 @@
                   All
                 </button>
               </div>
+
+              <span class="sample-count" id="sample-count"></span>
 
               <div class="carousel-arrows">
                 <button
@@ -258,10 +271,6 @@
             <div class="catalog-loading">Loading samples...</div>
           </div>
 
-          <div class="sample-bottom">
-            <span id="sample-count">4 sample slots</span>
-            <b>MORE SAMPLES COMING</b>
-          </div>
         </div>
       </section>
 
@@ -270,7 +279,7 @@
         <div class="wrap">
           <div class="section-heading">
             <div>
-              <p class="eyebrow">04 / SIMPLE PROCESS</p>
+              <p class="eyebrow">SIMPLE PROCESS</p>
               <h2>From checkout to creation.</h2>
               <p class="section-intro">
                 A straightforward purchase process for your digital skill.
@@ -313,7 +322,7 @@
       <!-- FEATURES -->
       <section class="section wrap feature-section">
         <div>
-          <p class="eyebrow">05 / WHY KAPITAN TAMBAY</p>
+          <p class="eyebrow">WHY KAPITAN TAMBAY</p>
           <h2>Tools for your creative workflow.</h2>
           <p class="section-intro">
             Spend less time setting things up and more time creating.
@@ -362,7 +371,7 @@
       <section class="section wrap faq-section" id="faq">
         <div class="section-heading">
           <div>
-            <p class="eyebrow">06 / NEED TO KNOW</p>
+            <p class="eyebrow">NEED TO KNOW</p>
             <h2>Frequently asked questions.</h2>
             <p class="section-intro">
               Everything you need to know before purchasing and using our
@@ -417,8 +426,9 @@
             <summary>How will I receive my purchase? <span>+</span></summary>
             <p>
               Products are delivered digitally. After your payment has been
-              verified and your order approved, you will receive access to the
-              purchased files or download instructions.
+              verified, we email you a download link. You can also download
+              from <a href="/order">Track order</a>. If you connected Discord
+              at checkout, you get your product role in our server too.
             </p>
           </details>
 
@@ -435,9 +445,9 @@
           <details>
             <summary>Can I download my purchase again? <span>+</span></summary>
             <p>
-              If you lose access to your purchased files, contact support with
-              your order details so we can help verify your purchase and assist
-              with access.
+              Yes. Open <a href="/order">Track order</a> and enter your order
+              reference and the email you used at checkout to get a new
+              download link.
             </p>
           </details>
 
@@ -501,9 +511,16 @@
             <h2>Your next workflow starts here.</h2>
             <p>Choose your skill and start building your next animation.</p>
           </div>
-          <a class="btn btn-dark" href="#products"
-            >Explore the collection <span>↗</span></a
-          >
+          <div class="community-actions">
+            <a class="btn btn-dark" href="#products">View skills</a>
+            <a
+              class="btn btn-outline-light"
+              href="https://discord.gg/HsReNR9Fxz"
+              target="_blank"
+              rel="noopener noreferrer"
+              >Join our Discord</a
+            >
+          </div>
         </div>
       </section>
     </main>
@@ -529,9 +546,13 @@
 
           <div>
             <b>CUSTOMER INFO</b>
+            <a href="/order">Track your order</a>
             <a href="/policies/license.html">Product License</a>
             <a href="/policies/delivery.html">Delivery Policy</a>
             <a href="/policies/support.html">Support Policy</a>
+            <a href="https://discord.gg/HsReNR9Fxz" target="_blank" rel="noopener noreferrer"
+              >Discord server</a
+            >
           </div>
         </div>
 

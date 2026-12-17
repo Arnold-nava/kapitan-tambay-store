@@ -1,6 +1,7 @@
 import "../../styles/storefront.css";
 import "../../styles/checkout.css";
 import { createClient } from "@supabase/supabase-js";
+import { rememberOrder } from "../order/recent-orders.js";
 
 const $ = (selector, root = document) => root.querySelector(selector);
 
@@ -1048,6 +1049,7 @@ async function submitOrder(form) {
       );
     }
 
+    rememberOrder(result.order_reference, product.name);
     showSuccess(result.order_reference);
   } catch (error) {
     console.error("Checkout submission failed:", error);
@@ -1087,12 +1089,13 @@ function showSuccess(reference) {
       </div>
 
       <p class="kt-success-note">
-        Keep this reference. Your download will be delivered
-        after your payment has been approved.
+        Keep this reference. We'll email your download after your payment
+        is approved. You can check the status any time with this reference
+        and your email address.
       </p>
 
-      <a href="/" class="kt-submit-button">
-        Back to store <span>↗</span>
+      <a href="/order" class="kt-submit-button">
+        Track your order <span>↗</span>
       </a>
     </div>
   `;

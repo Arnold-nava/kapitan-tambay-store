@@ -45,7 +45,7 @@ document.addEventListener("click", event => {
   if (!target) return;
 
   // Handle Buy Now.
-  const buyButton = target.closest("#detail-buy-now");
+  const buyButton = target.closest("#detail-buy-now, [data-buy-now]");
 
   if (buyButton) {
     const hashMatch = window.location.hash.match(/^#product\/(.+)$/);
