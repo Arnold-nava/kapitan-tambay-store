@@ -3,8 +3,7 @@ import { createClient } from "@supabase/supabase-js";
 import nodemailer from "nodemailer";
 
 const SUPABASE_URL = process.env.SUPABASE_URL;
-const SUPABASE_SERVICE_ROLE_KEY =
-  process.env.SUPABASE_SERVICE_ROLE_KEY;
+const SUPABASE_SERVICE_ROLE_KEY = process.env.SUPABASE_SERVICE_ROLE_KEY;
 
 const GMAIL_USER = process.env.GMAIL_USER;
 const GMAIL_APP_PASSWORD = process.env.GMAIL_APP_PASSWORD;
@@ -12,11 +11,11 @@ const GMAIL_APP_PASSWORD = process.env.GMAIL_APP_PASSWORD;
 const DISCORD_BOT_TOKEN = process.env.DISCORD_BOT_TOKEN;
 const DISCORD_GUILD_ID = process.env.DISCORD_GUILD_ID;
 
-const FILE_BUCKET =
-  process.env.PRODUCT_FILES_BUCKET || "product-files";
+const FILE_BUCKET = process.env.PRODUCT_FILES_BUCKET || "product-files";
 
 const MAX_ATTEMPTS = 5;
 const POLL_INTERVAL = 15000;
+const DOWNLOAD_LINK_SECONDS = 60 * 60 * 24 * 7;
 
 if (!SUPABASE_URL || !SUPABASE_SERVICE_ROLE_KEY) {
   throw new Error("Missing Supabase server environment variables.");
@@ -59,6 +58,16 @@ function escapeHtml(value = "") {
 
     return entities[character];
   });
+}
+
+function makeSafeFilename(productName) {
+  const safeName = String(productName || "Kapitan-Tambay-Product")
+    .replace(/[<>:"/\\|?*\x00-\x1F]/g, "")
+    .replace(/\s+/g, "-")
+    .replace(/[. ]+$/g, "")
+    .trim();
+
+  return `${safeName || "Kapitan-Tambay-Product"}.zip`;
 }
 
 async function getOrderDetails(delivery) {
@@ -112,118 +121,121 @@ async function getOrderDetails(delivery) {
   };
 }
 
-async function sendEmail(delivery, details) {
+async function createProductDownload(details) {
+  const { order, product } = details;
+
+  if (!product.zip_storage_path) {
+    throw new Error("Product download file is not configured.");
+  }
+
+  const productName =
+    order.product_name_snapshot || product.name || "Your product";
+
+  const filename = makeSafeFilename(productName);
+
+  const { data, error } = await supabase.storage
+    .from(FILE_BUCKET)
+    .createSignedUrl(
+      product.zip_storage_path,
+      DOWNLOAD_LINK_SECONDS,
+      { download: filename }
+    );
+
+  if (error) throw error;
+
+  return {
+    productName,
+    downloadUrl: data.signedUrl,
+  };
+}
+
+async function sendEmail(delivery, details, download) {
   if (!transporter) {
     throw new Error("Gmail SMTP is not configured.");
   }
 
   const { order, customer, product } = details;
-
   const recipient = delivery.recipient || customer.email;
 
   if (!recipient) {
     throw new Error("Customer email is missing.");
   }
 
-  if (!product.zip_storage_path) {
-    throw new Error("Product download file is not configured.");
-  }
-
-  const { data: signedFile, error: storageError } =
-    await supabase.storage
-      .from(FILE_BUCKET)
-      .createSignedUrl(product.zip_storage_path, 60 * 60 * 24 * 7);
-
-  if (storageError) throw storageError;
-
-  const productName = order.product_name_snapshot;
-  const downloadUrl = signedFile.signedUrl;
+  const { productName, downloadUrl } = download;
   const note = product.delivery_note || "";
 
   const html = `
-    <div style="font-family:Arial,sans-serif;max-width:600px;margin:auto">
-      <h2>Payment approved!</h2>
-
-      <p>Your payment has been verified.</p>
-
-      <p>
-        <strong>Order:</strong>
-        ${escapeHtml(order.order_reference)}
-      </p>
-
-      <p>
-        <strong>Product:</strong>
-        ${escapeHtml(productName)}
-      </p>
-
-      <p>
-        <a href="${escapeHtml(downloadUrl)}"
-           style="display:inline-block;padding:12px 20px;
-           background:#111;color:white;text-decoration:none;
-           border-radius:6px">
-          Download your product
-        </a>
-      </p>
-
-      ${
-        note
-          ? `<p><strong>Instructions:</strong><br>
-             ${escapeHtml(note).replace(/\n/g, "<br>")}</p>`
-          : ""
-      }
-
-      <p>This download link expires in seven days.</p>
-
-      <p>Thank you for supporting Kapitan Tambay Store!</p>
-    </div>
+    <!DOCTYPE html>
+    <html>
+      <body style="margin:0;padding:24px;background:#f5f5f5;
+        font-family:Arial,Helvetica,sans-serif;color:#222">
+        <div style="max-width:600px;margin:0 auto;background:#fff;
+          padding:32px;border-radius:8px">
+          <h2>Your purchase is ready!</h2>
+          <p>Your payment has been verified. Thank you for your purchase.</p>
+          <p>
+            <strong>Order:</strong> ${escapeHtml(order.order_reference)}<br>
+            <strong>Product:</strong> ${escapeHtml(productName)}
+          </p>
+          <p style="margin:28px 0">
+            <a href="${escapeHtml(downloadUrl)}"
+              style="display:inline-block;padding:13px 22px;
+              background:#111;color:#fff;text-decoration:none;
+              border-radius:6px;font-weight:bold">
+              Download your product
+            </a>
+          </p>
+          ${
+            note
+              ? `<div><strong>Instructions:</strong>
+                  <p>${escapeHtml(note).replace(/\n/g, "<br>")}</p>
+                </div>`
+              : ""
+          }
+          <p style="font-size:13px;color:#666">
+            This download link expires in seven days.
+          </p>
+          <p>Thank you for supporting Kapitan Tambay Store!</p>
+        </div>
+      </body>
+    </html>
   `;
+
+  const text = [
+    "Your purchase is ready!",
+    "",
+    `Order: ${order.order_reference}`,
+    `Product: ${productName}`,
+    "",
+    "Download your product:",
+    downloadUrl,
+    "",
+    note ? `Instructions:\n${note}` : "",
+    "",
+    "This download link expires in seven days.",
+    "Thank you for supporting Kapitan Tambay Store!",
+  ].filter(Boolean).join("\n");
 
   const result = await transporter.sendMail({
     from: `"${process.env.DELIVERY_FROM_NAME || "Kapitan Tambay Store"}" <${process.env.DELIVERY_FROM_EMAIL || GMAIL_USER}>`,
     to: recipient,
     subject: `Your ${productName} download is ready`,
+    text,
     html,
-    text: [
-      "Your payment has been approved.",
-      `Order: ${order.order_reference}`,
-      `Product: ${productName}`,
-      `Download: ${downloadUrl}`,
-      note,
-    ].filter(Boolean).join("\n\n"),
   });
+
+  console.log(`Email accepted by SMTP: ${result.messageId}`);
 
   return result.messageId;
 }
 
-async function assignDiscordRole(delivery, details) {
-  const { product } = details;
-
-  const discordUserId = delivery.recipient;
-
-  if (!discordUserId) {
-    throw new Error("Discord user ID is missing.");
-  }
-
-  if (!product.discord_role_id) {
-    return {
-      skipped: true,
-      reason: "No Discord role configured for this product.",
-    };
-  }
-
-  if (!DISCORD_BOT_TOKEN || !DISCORD_GUILD_ID) {
-    throw new Error("Discord bot environment variables are missing.");
-  }
-
-  const url =
-    `https://discord.com/api/v10/guilds/${DISCORD_GUILD_ID}` +
-    `/members/${discordUserId}/roles/${product.discord_role_id}`;
-
+async function discordRequest(url, options = {}) {
   const response = await fetch(url, {
-    method: "PUT",
+    ...options,
     headers: {
       Authorization: `Bot ${DISCORD_BOT_TOKEN}`,
-      "X-Audit-Log-Reason": "Approved Kapitan Tambay Store order",
+      "Content-Type": "application/json",
+      ...options.headers,
     },
   });
 
@@ -231,14 +243,119 @@ async function assignDiscordRole(delivery, details) {
     const responseText = await response.text();
 
     throw new Error(
-      `Discord role assignment failed (${response.status}): ` +
-      responseText.slice(0, 500)
+      `Discord API failed (${response.status}): ${responseText.slice(0, 500)}`
     );
   }
 
+  if (response.status === 204) return null;
+
+  return response.json();
+}
+
+async function assignDiscordRole(discordUserId, product) {
+  if (!product.discord_role_id) {
+    return false;
+  }
+
+  if (!DISCORD_GUILD_ID) {
+    throw new Error("Discord guild ID is missing.");
+  }
+
+  const url =
+    `https://discord.com/api/v10/guilds/${DISCORD_GUILD_ID}` +
+    `/members/${discordUserId}/roles/${product.discord_role_id}`;
+
+  await discordRequest(url, {
+    method: "PUT",
+    headers: {
+      "X-Audit-Log-Reason": "Approved Kapitan Tambay Store order",
+    },
+  });
+
+  return true;
+}
+
+async function sendDiscordDM(discordUserId, details, download) {
+  const { order, product } = details;
+  const { productName, downloadUrl } = download;
+
+  const dmChannel = await discordRequest(
+    "https://discord.com/api/v10/users/@me/channels",
+    {
+      method: "POST",
+      body: JSON.stringify({
+        recipient_id: discordUserId,
+      }),
+    }
+  );
+
+  const note = product.delivery_note || "";
+
+  const message = [
+    "🎉 **Your Kapitan Tambay Store purchase is ready!**",
+    "",
+    `**Order:** ${order.order_reference}`,
+    `**Product:** ${productName}`,
+    "",
+    `📦 **[Download your product](${downloadUrl})**`,
+    "",
+    `⏳ This download link expires in seven days.`,
+    note ? `\n**Instructions:**\n${note}` : "",
+    "",
+    "Thank you for supporting Kapitan Tambay Store!",
+  ].filter(Boolean).join("\n");
+
+  await discordRequest(
+    `https://discord.com/api/v10/channels/${dmChannel.id}/messages`,
+    {
+      method: "POST",
+      body: JSON.stringify({
+        content: message,
+        allowed_mentions: {
+          parse: [],
+        },
+      }),
+    }
+  );
+
+  return true;
+}
+
+async function assignDiscordRoleAndNotify(delivery, details, download) {
+  const { customer, product } = details;
+
+  const discordUserId =
+    delivery.recipient || customer.discord_user_id;
+
+  if (!discordUserId) {
+    return {
+      skipped: true,
+      reason: "Customer has no linked Discord account.",
+    };
+  }
+
+  if (!DISCORD_BOT_TOKEN || !DISCORD_GUILD_ID) {
+    throw new Error("Discord bot environment variables are missing.");
+  }
+
+  const roleAssigned = await assignDiscordRole(
+    discordUserId,
+    product
+  );
+
+  await sendDiscordDM(
+    discordUserId,
+    details,
+    download
+  );
+
+  console.log(
+    `Discord DM sent to ${discordUserId}. Role assigned: ${roleAssigned}`
+  );
+
   return {
-    messageId: null,
     skipped: false,
+    messageId: null,
   };
 }
 
@@ -271,8 +388,9 @@ async function failDelivery(delivery, error) {
   const nextAttempt = canRetry
     ? new Date(
         Date.now() +
-        retryDelays[Math.min(attempts - 1, retryDelays.length - 1)] *
-          60 * 1000
+        retryDelays[
+          Math.min(attempts - 1, retryDelays.length - 1)
+        ] * 60 * 1000
       ).toISOString()
     : null;
 
@@ -306,14 +424,24 @@ async function processDelivery(delivery) {
   try {
     const details = await getOrderDetails(delivery);
 
+    const download = await createProductDownload(details);
+
     let result;
 
     if (delivery.channel === "email") {
-      const messageId = await sendEmail(delivery, details);
+      const messageId = await sendEmail(
+        delivery,
+        details,
+        download
+      );
 
       result = { messageId };
     } else if (delivery.channel === "discord") {
-      result = await assignDiscordRole(delivery, details);
+      result = await assignDiscordRoleAndNotify(
+        delivery,
+        details,
+        download
+      );
     } else {
       throw new Error(`Unsupported channel: ${delivery.channel}`);
     }
@@ -321,7 +449,9 @@ async function processDelivery(delivery) {
     await completeDelivery(delivery, result);
 
     console.log(
-      `Delivery ${delivery.id} completed: ${result.skipped ? "skipped" : "sent"}`
+      `Delivery ${delivery.id} completed: ${
+        result.skipped ? "skipped" : "sent"
+      }`
     );
   } catch (error) {
     await failDelivery(delivery, error);
@@ -329,8 +459,9 @@ async function processDelivery(delivery) {
 }
 
 async function processBatch() {
-  // Permanently failed jobs must not stay locked after a worker crash.
-  const staleTime = new Date(Date.now() - 15 * 60 * 1000).toISOString();
+  const staleTime = new Date(
+    Date.now() - 15 * 60 * 1000
+  ).toISOString();
 
   const { error: staleError } = await supabase
     .from("deliveries")
@@ -356,7 +487,6 @@ async function processBatch() {
 
   if (!data?.length) return;
 
-  // Process claimed jobs concurrently.
   await Promise.all(data.map(processDelivery));
 }
 
@@ -373,7 +503,10 @@ export function startDeliveryWorker() {
     try {
       await processBatch();
     } catch (error) {
-      console.error("Delivery worker error:", error.message || error);
+      console.error(
+        "Delivery worker error:",
+        error.message || error
+      );
     } finally {
       isRunning = false;
     }
