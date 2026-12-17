@@ -3,6 +3,7 @@ import "./styles/main.css";
 import "./styles/login.css";
 import "./styles/dashboard.css";
 import "./styles/payment-methods.css";
+import "./styles/feedback.css";
 
 import { getCurrentAdmin, onAuthChange } from "./services/auth.service.js";
 import { renderLogin } from "./pages/login.js";

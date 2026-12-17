@@ -24,7 +24,8 @@ export function renderReviewModal(order) {
     payment.payment_reference || "—"
   );
 
-  const receiptUrl = safeHttpUrl(payment.receipt_url);
+  const receiptUrl = escapeHTML(safeHttpUrl(payment.receipt_url) || "");
+  const isPdf = /\.pdf$/i.test(payment.receipt_storage_path || "");
 
   const statusLabel = escapeHTML(status.replaceAll("_", " "));
 
@@ -52,6 +53,29 @@ export function renderReviewModal(order) {
           </button>
         </div>
 
+        <div class="review-layout">
+        <div class="receipt-section">
+          <h3>Payment receipt</h3>
+
+          ${
+            receiptUrl
+              ? `
+                <div class="receipt-preview skeleton">
+                  ${
+                    isPdf
+                      ? `<iframe src="${receiptUrl}" title="Payment receipt"></iframe>`
+                      : `<img src="${receiptUrl}" alt="Payment receipt for ${reference}">`
+                  }
+                </div>
+                <a href="${receiptUrl}" target="_blank" rel="noopener noreferrer">
+                  Open full size ↗
+                </a>
+              `
+              : `<p class="receipt-missing">Receipt is not available.</p>`
+          }
+        </div>
+
+        <div>
         <div class="modal-details">
           <div class="detail-item">
             <span>Order status</span>
@@ -92,28 +116,6 @@ export function renderReviewModal(order) {
             <span>Payment submitted</span>
             <strong>${formatDate(payment.submitted_at)}</strong>
           </div>
-        </div>
-
-        <div class="receipt-section">
-          <h3>Payment receipt</h3>
-
-          ${
-            receiptUrl
-              ? `
-                <a
-                  href="${escapeHTML(receiptUrl)}"
-                  target="_blank"
-                  rel="noopener noreferrer"
-                >
-                  Open receipt ↗
-                </a>
-              `
-              : `
-                <p class="receipt-missing">
-                  Receipt is not available.
-                </p>
-              `
-          }
         </div>
 
         ${
@@ -176,6 +178,8 @@ export function renderReviewModal(order) {
               </p>
             `
         }
+        </div>
+        </div>
       </section>
     </div>
   `;

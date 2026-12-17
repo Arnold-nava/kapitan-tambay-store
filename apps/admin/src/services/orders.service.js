@@ -1,16 +1,16 @@
 
 import { supabase } from "../config/supabase.js";
 
-const FUNCTION_NAME = "admin-orders";
-
-async function requestAdmin(options = {}) {
+export async function requestAdmin(options = {}, functionName = "admin-orders") {
   const { data, error } = await supabase.functions.invoke(
-    FUNCTION_NAME,
+    functionName,
     options
   );
 
   if (error) {
-    throw new Error(error.message || "Admin request failed.");
+    // Non-2xx responses carry the useful message in the response body.
+    const body = await error.context?.json?.().catch(() => null);
+    throw new Error(body?.error || error.message || "Admin request failed.");
   }
 
   if (data?.error) {

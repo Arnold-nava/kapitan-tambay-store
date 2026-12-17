@@ -2,6 +2,7 @@
 import "../../styles/storefront.css";
 import "../../styles/catalog.css";
 import { createClient } from "@supabase/supabase-js";
+import { toast } from "../../toast.js";
 
 const $ = (selector, root = document) => root.querySelector(selector);
 const $$ = (selector, root = document) => [...root.querySelectorAll(selector)];
@@ -253,21 +254,14 @@ async function disconnectDiscord(button) {
 
     discordSession = null;
     renderDiscordConnectionState();
+    toast("Discord disconnected.", "success");
   } catch (error) {
     console.error("Discord disconnect failed:", error);
 
     button.disabled = false;
     button.textContent = originalText;
 
-    const status =
-      $("#discord-connect-status") ||
-      $("#purchase-discord-status");
-
-    if (status) {
-      status.textContent =
-        error.message || "Unable to disconnect Discord. Please try again.";
-      status.classList.remove("is-connected");
-    }
+    toast("Could not disconnect Discord. Please try again.");
   }
 }
 
@@ -329,6 +323,7 @@ async function startDiscordSignIn(button, status) {
 
   if (error) {
     console.error("Discord OAuth error:", error);
+    toast("Could not connect Discord. Please try again.");
 
     if (status) {
       status.textContent = error.message || "Unable to connect Discord.";
@@ -1298,10 +1293,19 @@ async function loadStorefront() {
     console.error("Storefront loading failed:", error);
 
     productGrid.innerHTML = `
-      <div class="catalog-error">
-        Unable to load products. Please refresh the page.
+      <div class="catalog-error" role="alert">
+        <p>We could not load the products. Check your connection and try again.</p>
+        <button class="btn btn-secondary" type="button" data-reload>Try again</button>
       </div>
     `;
+
+    $("[data-reload]", productGrid).addEventListener("click", () => {
+      location.reload();
+    });
+
+    if (sampleTrack) {
+      sampleTrack.innerHTML = `<p class="catalog-error">Samples could not be loaded.</p>`;
+    }
   }
 }
 

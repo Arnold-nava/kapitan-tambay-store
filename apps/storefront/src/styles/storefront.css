@@ -662,7 +662,6 @@ p {
 
 /* DYNAMIC PRODUCT CATALOG */
 
-.catalog-loading,
 .catalog-empty,
 .catalog-error {
   grid-column: 1 / -1;

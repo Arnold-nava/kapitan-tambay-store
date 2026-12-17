@@ -1,3 +1,4 @@
+import { confirmAction, rowsSkeleton, toast } from "../components/feedback.js";
 import { getInsights, retryDelivery } from "../services/insights.service.js";
 
 const WAITING_PREFIX = "WAITING_FOR_JOIN";
@@ -49,17 +50,14 @@ export async function renderInsightsPage(container, pageId) {
         <span class="button-icon">↻</span> Refresh data
       </button>
     </header>
-    <p class="review-error" role="alert" data-error hidden></p>
-    <div data-body><div class="orders-loading">Loading...</div></div>
+    <div data-body>${rowsSkeleton(`Loading ${page.title.toLowerCase()}`)}</div>
   `;
 
   const body = container.querySelector("[data-body]");
   const refresh = container.querySelector("[data-refresh]");
-  const errorElement = container.querySelector("[data-error]");
 
   async function load() {
     refresh.disabled = true;
-    errorElement.hidden = true;
 
     try {
       body.innerHTML = page.render(await getInsights());
@@ -82,20 +80,26 @@ export async function renderInsightsPage(container, pageId) {
 
     if (
       button.dataset.status === "sent" &&
-      !window.confirm("This was already delivered. Send it to the customer again?")
+      !(await confirmAction({
+        title: "Send this again?",
+        message: "It was already delivered. The customer will get it a second time.",
+        confirmLabel: "Send again",
+      }))
     ) {
       return;
     }
 
     button.disabled = true;
+    button.setAttribute("aria-busy", "true");
 
     try {
       await retryDelivery(button.dataset.retry);
+      toast("Added to the delivery queue.");
       await load();
     } catch (error) {
-      errorElement.textContent = error.message;
-      errorElement.hidden = false;
+      toast(error.message, "error");
       button.disabled = false;
+      button.removeAttribute("aria-busy");
     }
   });
 

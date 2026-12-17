@@ -134,6 +134,12 @@
   font-size: 13px;
 }
 
+.product-card-link,
+.product-card-link:hover {
+  /* A transform here would shrink the ::after area to the button and flicker. */
+  transform: none;
+}
+
 /* The whole card opens the details page. */
 .product-card-link::after {
   position: absolute;
@@ -233,8 +239,139 @@
   }
 }
 
-.page-loading {
-  padding: 30vh 24px;
-  color: var(--muted);
-  text-align: center;
+/* SKELETONS */
+
+.skeleton {
+  border-radius: 8px;
+  background: linear-gradient(90deg, #16243a 25%, #223552 50%, #16243a 75%);
+  background-size: 200% 100%;
+  animation: skeleton-shimmer 1.4s linear infinite;
+}
+
+@keyframes skeleton-shimmer {
+  from { background-position: 200% 0; }
+  to { background-position: 0 0; }
+}
+
+/* Lets skeletons sit in the same grid as the real cards. */
+.skeleton-group {
+  display: contents;
+}
+
+.product-card-image.skeleton {
+  border-radius: 0;
+}
+
+.skeleton-title {
+  width: 70%;
+  height: 22px;
+  margin-bottom: 14px;
+}
+
+.skeleton-line {
+  height: 14px;
+  margin-bottom: 8px;
+}
+
+.skeleton-button {
+  height: 42px;
+  margin-top: 14px;
+}
+
+.page-skeleton {
+  display: grid;
+  width: min(1120px, calc(100% - 36px));
+  gap: 24px;
+  margin: 24px auto;
+}
+
+.page-skeleton .skeleton:nth-child(1) { height: 48px; }
+.page-skeleton .skeleton:nth-child(2) { width: 60%; height: 64px; }
+.page-skeleton .skeleton:nth-child(3) { height: 420px; }
+
+/* Submit buttons are only ever disabled while their form is sending. */
+button[type="submit"]:disabled::before {
+  width: 15px;
+  height: 15px;
+  flex: none;
+  border: 2px solid currentColor;
+  border-right-color: transparent;
+  border-radius: 50%;
+  content: "";
+  animation: button-spin .7s linear infinite;
+}
+
+@keyframes button-spin {
+  to { transform: rotate(360deg); }
+}
+
+/* ALERTS */
+
+.kt-checkout-status:not(:empty) {
+  padding: 12px 14px;
+  border: 1px solid #7a3641;
+  border-radius: 9px;
+  background: #351d25;
+  color: #fecaca;
+  font-size: 13px;
+}
+
+.catalog-error p {
+  margin: 0 0 16px;
+}
+
+.toast-stack {
+  position: fixed;
+  z-index: 1000;
+  right: 18px;
+  bottom: 18px;
+  display: grid;
+  width: min(360px, calc(100vw - 36px));
+  gap: 10px;
+}
+
+/* Keeps messages above the buy bar on phones. */
+@media (max-width: 800px) {
+  .toast-stack { bottom: 92px; }
+}
+
+.toast {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 14px 16px;
+  border: 1px solid #7a3641;
+  border-radius: 10px;
+  background: #351d25;
+  box-shadow: 0 12px 35px rgba(0, 0, 0, .4);
+  color: #fecaca;
+  font-size: 14px;
+  line-height: 1.5;
+  animation: toast-in .2s ease-out;
+}
+
+.toast-success {
+  border-color: #285b45;
+  background: #12291f;
+  color: #d5f7e3;
+}
+
+.toast button {
+  padding: 0 4px;
+  border: 0;
+  background: none;
+  color: inherit;
+  cursor: pointer;
+  font-size: 20px;
+  line-height: 1;
+}
+
+@keyframes toast-in {
+  from { opacity: 0; transform: translateY(8px); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .skeleton,
+  .toast { animation: none; }
 }

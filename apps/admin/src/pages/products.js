@@ -1,5 +1,11 @@
 
 import {
+  cardsSkeleton,
+  confirmAction,
+  rowsSkeleton,
+  toast,
+} from "../components/feedback.js";
+import {
   getProducts,
   saveProduct,
   deleteProduct,
@@ -264,7 +270,6 @@ function renderPage(container) {
         </button>
       </header>
 
-      <section id="product-notice" class="product-notice" hidden></section>
 
       ${renderStats()}
 
@@ -304,7 +309,7 @@ function renderPage(container) {
         </div>
 
         <div id="catalog-grid" class="catalog-grid">
-          <div class="products-loading">Loading catalog...</div>
+          ${cardsSkeleton("Loading catalog")}
         </div>
       </section>
 
@@ -322,17 +327,7 @@ function renderPage(container) {
 }
 
 function showNotice(message, isError = false) {
-  const notice = document.querySelector("#product-notice");
-  if (!notice) return;
-
-  notice.textContent = message;
-  notice.className = `product-notice ${isError ? "is-error" : "is-success"}`;
-  notice.hidden = false;
-
-  window.clearTimeout(showNotice.timeout);
-  showNotice.timeout = window.setTimeout(() => {
-    notice.hidden = true;
-  }, 4500);
+  toast(message, isError ? "error" : "success");
 }
 
 function bindPageEvents(container) {
@@ -460,7 +455,12 @@ function openProductActions(product) {
   });
 
   root.querySelector("[data-delete-product]").addEventListener("click", async () => {
-    const confirmed = window.confirm(`Delete "${product.name}"? This cannot be undone.`);
+    const confirmed = await confirmAction({
+      title: `Delete ${product.name}?`,
+      message: "This cannot be undone.",
+      confirmLabel: "Delete product",
+      danger: true,
+    });
     if (!confirmed) return;
 
     try {
@@ -958,7 +958,7 @@ async function openSamplesManager(product) {
             <span id="sample-count">Loading...</span>
           </div>
           <div id="samples-list" class="samples-list">
-            <div class="products-loading">Loading samples...</div>
+            ${rowsSkeleton("Loading samples")}
           </div>
         </div>
       </section>
@@ -1020,13 +1020,22 @@ async function openSamplesManager(product) {
 
       list.querySelectorAll("[data-sample-delete]").forEach((button) => {
         button.addEventListener("click", async () => {
-          if (!window.confirm("Delete this sample?")) return;
+          const confirmed = await confirmAction({
+            title: "Delete this sample?",
+            message: "Customers will no longer see it. This cannot be undone.",
+            confirmLabel: "Delete sample",
+            danger: true,
+          });
+          if (!confirmed) return;
+
+          button.setAttribute("aria-busy", "true");
 
           try {
             await deleteProductSample(button.dataset.sampleDelete);
             await loadSamples();
             showNotice("Sample deleted.");
           } catch (error) {
+            button.removeAttribute("aria-busy");
             showNotice(error.message || "Unable to delete sample.", true);
           }
         });
@@ -1092,7 +1101,7 @@ async function openSamplesManager(product) {
 }
 
 export async function renderProductsPage(container) {
-  container.innerHTML = `<div class="products-loading">Loading product catalog...</div>`;
+  container.innerHTML = cardsSkeleton("Loading products");
 
   try {
     products = await getProducts();

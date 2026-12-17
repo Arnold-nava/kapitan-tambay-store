@@ -1,6 +1,7 @@
 import "../../styles/storefront.css";
 import "../../styles/checkout.css";
 import "../../styles/order.css";
+import { toast } from "../../toast.js";
 import { getRecentOrders, rememberOrder } from "./recent-orders.js";
 
 const SUPABASE_URL = import.meta.env.VITE_SUPABASE_URL;
@@ -265,9 +266,22 @@ async function runForm(event, errorElement, busyLabel, action) {
 
 function lookUpOrder(event) {
   return runForm(event, $("#order-error"), "Finding your order...", async (form) => {
-    $("#order-result").innerHTML = "";
+    const result = $("#order-result");
+    result.innerHTML = `
+      <div class="kt-form-card kt-order-result" role="status" aria-label="Finding your order">
+        <div class="skeleton skeleton-title"></div>
+        <div class="skeleton skeleton-line"></div>
+        <div class="skeleton skeleton-button"></div>
+      </div>`;
 
-    const order = await callOrderStatus(form);
+    let order;
+
+    try {
+      order = await callOrderStatus(form);
+    } catch (error) {
+      result.innerHTML = "";
+      throw error;
+    }
 
     credentials = {
       email: form.get("email"),
@@ -289,6 +303,7 @@ function sendReceipt(event) {
     form.set("order_reference", credentials.order_reference);
 
     renderOrder(await callOrderStatus(form));
+    toast("Receipt sent. We will check it soon.", "success");
   });
 }
 

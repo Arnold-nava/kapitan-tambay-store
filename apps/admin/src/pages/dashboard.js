@@ -6,7 +6,17 @@ import { renderOrderTable } from "../components/order-table.js";
 import { renderReviewModal } from "../components/review-modal.js";
 import { renderProductsPage } from "./products.js";
 import { renderPaymentMethodsPage } from "./payment-methods.js";
+import { rowsSkeleton, toast } from "../components/feedback.js";
 import { INSIGHT_PAGES, renderInsightsPage } from "./insights.js";
+
+// Receipt links from the server expire after 5 minutes.
+const RECEIPT_LINK_MS = 4 * 60 * 1000;
+
+const REVIEW_DONE = {
+  verified: "Payment verified. The order is queued for delivery.",
+  rejected: "Order rejected.",
+  resubmission_requested: "New receipt requested. Please message the customer.",
+};
 
 export async function renderDashboard(app, user) {
   app.innerHTML = `
@@ -59,7 +69,7 @@ export async function renderDashboard(app, user) {
                   <span class="stat-label">TOTAL ORDERS</span>
                   <span class="stat-icon">▤</span>
                 </div>
-                <strong id="stat-total">—</strong>
+                <strong id="stat-total"><span class="skeleton"></span></strong>
                 <span class="stat-description">All recorded orders</span>
               </article>
 
@@ -68,7 +78,7 @@ export async function renderDashboard(app, user) {
                   <span class="stat-label">PENDING REVIEW</span>
                   <span class="stat-icon">◷</span>
                 </div>
-                <strong id="stat-pending">—</strong>
+                <strong id="stat-pending"><span class="skeleton"></span></strong>
                 <span class="stat-description">Waiting for your action</span>
               </article>
 
@@ -77,7 +87,7 @@ export async function renderDashboard(app, user) {
                   <span class="stat-label">VERIFIED</span>
                   <span class="stat-icon">✓</span>
                 </div>
-                <strong id="stat-verified">—</strong>
+                <strong id="stat-verified"><span class="skeleton"></span></strong>
                 <span class="stat-description">Successfully approved</span>
               </article>
 
@@ -86,7 +96,7 @@ export async function renderDashboard(app, user) {
                   <span class="stat-label">REJECTED</span>
                   <span class="stat-icon">×</span>
                 </div>
-                <strong id="stat-rejected">—</strong>
+                <strong id="stat-rejected"><span class="skeleton"></span></strong>
                 <span class="stat-description">Orders not approved</span>
               </article>
             </section>
@@ -105,7 +115,7 @@ export async function renderDashboard(app, user) {
               </div>
 
               <div id="orders-content">
-                <div class="orders-loading">Loading orders...</div>
+                ${rowsSkeleton("Loading orders")}
               </div>
             </section>
 
@@ -141,7 +151,7 @@ export async function renderDashboard(app, user) {
               </div>
 
               <div id="all-orders-content">
-                <div class="orders-loading">Loading orders...</div>
+                ${rowsSkeleton("Loading orders")}
               </div>
             </section>
 
@@ -179,6 +189,7 @@ export async function renderDashboard(app, user) {
 
   let orders = [];
   let loading = false;
+  let loadedAt = 0;
 
   function updateStats() {
     app.querySelector("#stat-total").textContent = orders.length;
@@ -202,17 +213,30 @@ export async function renderDashboard(app, user) {
       }
     });
 
-    ordersContent.innerHTML = `<div class="orders-loading">Loading orders...</div>`;
-    allOrdersContent.innerHTML = `<div class="orders-loading">Loading orders...</div>`;
+    if (!loadedAt) {
+      ordersContent.innerHTML = rowsSkeleton("Loading orders");
+      allOrdersContent.innerHTML = rowsSkeleton("Loading orders");
+    }
 
     try {
       orders = await getOrders();
+      loadedAt = Date.now();
       updateStats();
 
       ordersContent.innerHTML = renderOrderTable(orders);
       allOrdersContent.innerHTML = renderOrderTable(orders);
     } catch (error) {
       console.error("Unable to load orders:", error);
+
+      // Keep showing the orders we already have.
+      if (loadedAt) {
+        toast(`Could not refresh orders. ${error.message}`, "error");
+        return;
+      }
+
+      app.querySelectorAll(".dashboard-stats strong").forEach((stat) => {
+        stat.textContent = "—";
+      });
 
       const errorHTML = `
         <div class="dashboard-error">
@@ -235,7 +259,9 @@ export async function renderDashboard(app, user) {
     }
   }
 
-  function openReview(orderId) {
+  async function openReview(orderId) {
+  if (Date.now() - loadedAt > RECEIPT_LINK_MS) await loadOrders();
+
   const order = orders.find((item) => item.id === orderId);
   if (!order) return;
 
@@ -246,12 +272,26 @@ export async function renderDashboard(app, user) {
 
   closeButton.addEventListener("click", closeReview);
 
+  const preview = modalContainer.querySelector(".receipt-preview");
+  const receipt = preview?.firstElementChild;
+
+  receipt?.addEventListener("load", () => {
+    preview.classList.remove("skeleton");
+  });
+
+  receipt?.addEventListener("error", () => {
+    preview.classList.remove("skeleton");
+    preview.innerHTML = `
+      <p>The receipt could not be shown. Close this window, refresh the orders and try again.</p>`;
+  });
+
   backdrop.addEventListener("click", (event) => {
     if (event.target === backdrop) closeReview();
   });
 
   modalContainer.querySelectorAll("[data-review-action]").forEach((button) => {
     button.addEventListener("click", async () => {
+      button.setAttribute("aria-busy", "true");
       await submitReview(order.id, button.dataset.reviewAction);
     });
   });
@@ -278,6 +318,7 @@ export async function renderDashboard(app, user) {
     try {
       await reviewOrder(orderId, action, noteElement?.value || "");
       closeReview();
+      toast(REVIEW_DONE[action]);
       await loadOrders();
     } catch (error) {
       if (errorElement) {
@@ -288,14 +329,19 @@ export async function renderDashboard(app, user) {
 
       buttons.forEach((button) => {
         button.disabled = false;
+        button.removeAttribute("aria-busy");
       });
     }
   }
 
   function bindOrderActions(container) {
-    container.addEventListener("click", (event) => {
+    container.addEventListener("click", async (event) => {
       const button = event.target.closest("[data-review-order]");
-      if (button) openReview(button.dataset.reviewOrder);
+      if (!button) return;
+
+      button.setAttribute("aria-busy", "true");
+      await openReview(button.dataset.reviewOrder);
+      button.removeAttribute("aria-busy");
     });
   }
 
@@ -385,6 +431,7 @@ export async function renderDashboard(app, user) {
       await signOut();
     } catch (error) {
       console.error("Sign out failed:", error);
+      toast("Could not sign out. Please try again.", "error");
       button.disabled = false;
       button.innerHTML = `<span class="logout-icon">↗</span><span>Sign out</span>`;
     }

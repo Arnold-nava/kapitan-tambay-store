@@ -1,6 +1,7 @@
 import "../../styles/storefront.css";
 import "../../styles/checkout.css";
 import { createClient } from "@supabase/supabase-js";
+import { toast } from "../../toast.js";
 import { rememberOrder } from "../order/recent-orders.js";
 
 const $ = (selector, root = document) => root.querySelector(selector);
@@ -812,6 +813,7 @@ async function startDiscordSignIn(button) {
 
   if (error) {
     console.error("Discord OAuth failed:", error);
+    toast("Could not connect Discord. Please try again.");
 
     if (status) {
       status.textContent = error.message || "Unable to connect Discord.";
@@ -835,8 +837,10 @@ async function disconnectDiscord(button) {
 
     discordSession = null;
     renderDiscordState();
+    toast("Discord disconnected.", "success");
   } catch (error) {
     console.error("Discord disconnect failed:", error);
+    toast("Could not disconnect Discord. Please try again.");
 
     button.disabled = false;
     button.textContent = "Disconnect";
@@ -1020,7 +1024,7 @@ async function submitOrder(form) {
 
   button.disabled = true;
   button.textContent = "Submitting order...";
-  status.textContent = "Submitting your order. Please wait.";
+  status.textContent = "";
 
   try {
     const formData = new FormData(form);
