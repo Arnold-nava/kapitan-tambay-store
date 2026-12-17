@@ -164,6 +164,16 @@ function renderCustomers({ customers }) {
     ]), "Customers appear here after their first order.");
 }
 
+const CHANNELS = {
+  email: "Email: product",
+  discord: "Discord: product",
+  email_received: "Email: order received",
+  email_receipt_needed: "Email: new receipt",
+  email_rejected: "Email: rejected",
+  discord_receipt_needed: "Discord: new receipt",
+  discord_rejected: "Discord: rejected",
+};
+
 function renderDeliveries({ deliveries }) {
   return table("Delivery history",
     ["ORDER", "CUSTOMER", "CHANNEL", "STATUS", "DETAILS", "UPDATED", ""],
@@ -172,12 +182,15 @@ function renderDeliveries({ deliveries }) {
       const waiting =
         delivery.status === "pending" &&
         delivery.last_error?.startsWith(WAITING_PREFIX);
-      const canRetry = ["failed", "skipped", "sent"].includes(delivery.status);
+      // Order updates can be out of date by now, so only failed ones are offered.
+      const canRetry = delivery.status === "failed" ||
+        (["email", "discord"].includes(delivery.channel) &&
+          ["skipped", "sent"].includes(delivery.status));
 
       return [
         `<strong>${escapeHTML(order.order_reference || "—")}</strong>`,
         escapeHTML(related(order.customer).email || "—"),
-        delivery.channel === "discord" ? "Discord" : "Email",
+        escapeHTML(CHANNELS[delivery.channel] || delivery.channel),
         badge(waiting ? "waiting for join" : delivery.status),
         `<span class="table-detail">${escapeHTML(
           waiting ? "Customer has not joined the server" : delivery.last_error || "—"
@@ -187,7 +200,7 @@ function renderDeliveries({ deliveries }) {
           ? `<button class="table-action" type="button" data-retry="${escapeHTML(delivery.id)}" data-status="${escapeHTML(delivery.status)}">Send again</button>`
           : "",
       ];
-    }), "Deliveries appear here after you verify a payment.");
+    }), "Emails and Discord messages to customers appear here.");
 }
 
 function renderActivity({ logs }) {

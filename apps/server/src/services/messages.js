@@ -35,9 +35,55 @@ function money(amount, currency) {
   }).format(Number(amount || 0));
 }
 
+const HELP_TEXT =
+  `Need help? Reply to this email, or message us:\nDiscord: ${SUPPORT.discord}\nFacebook: ${SUPPORT.facebook}`;
+
 const FONT = "font-family:Arial,Helvetica,sans-serif";
 
+const button = (url, label, background) => `
+            <table role="presentation" cellpadding="0" cellspacing="0" border="0"><tr>
+              <td bgcolor="${background}" style="border-radius:8px">
+                <a href="${escapeHtml(url)}" style="display:inline-block;padding:15px 28px;${FONT};font-size:16px;font-weight:bold;color:#ffffff;text-decoration:none">${label}</a>
+              </td>
+            </tr></table>`;
+
+const section = (content, style = "") => `
+        <tr><td style="padding:28px 32px;border-top:1px solid #e6e9ef;${FONT};font-size:15px;line-height:1.6;color:#334155;${style}">${content}
+        </td></tr>`;
+
+const heading = (text) =>
+  `<h2 style="margin:0 0 12px;font-size:18px;line-height:1.3;color:#0f172a">${text}</h2>`;
+
 /** Tables and inline styles, because Outlook and Gmail ignore most other CSS. */
+function emailPage({ title, preview, orderReference, bannerUrl, imageUrl, imageAlt, body }) {
+  return `<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="color-scheme" content="light">
+    <title>${escapeHtml(title)}</title>
+  </head>
+  <body style="margin:0;padding:0;background:#eef1f6">
+    <div style="display:none;max-height:0;overflow:hidden">${escapeHtml(preview)}</div>
+    <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" bgcolor="#eef1f6">
+      <tr><td align="center" style="padding:24px 12px">
+        <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" bgcolor="#ffffff" style="max-width:600px;border-radius:14px;overflow:hidden">
+          ${bannerUrl ? `<tr><td bgcolor="#f97b0b"><img src="${escapeHtml(bannerUrl)}" width="600" alt="Kapitan Tambay" style="display:block;width:100%;height:auto;border:0;font-size:17px;color:#111827"></td></tr>` : `<tr><td bgcolor="#0b1220" style="padding:20px 32px;${FONT};font-size:17px;font-weight:bold;color:#ffffff">
+            KAPITAN <span style="color:#ff9147">TAMBAY</span>
+          </td></tr>`}${imageUrl ? `
+          <tr><td bgcolor="#0b1220"><img src="${escapeHtml(imageUrl)}" width="600" alt="${escapeHtml(imageAlt)}" style="display:block;width:100%;height:auto;border:0"></td></tr>` : ""}
+${body}${section(`
+              ${heading("Need help?")}
+              <p style="margin:0">Reply to this email, or message us on <a href="${SUPPORT.discord}" style="color:#c2410c">Discord</a> or <a href="${SUPPORT.facebook}" style="color:#c2410c">Facebook</a>. Include your order reference: <strong>${escapeHtml(orderReference)}</strong></p>`)}
+        </table>
+        <p style="margin:18px 0 0;${FONT};font-size:12px;color:#64748b">You received this because of an order at Kapitan Tambay.</p>
+      </td></tr>
+    </table>
+  </body>
+</html>`;
+}
+
 export function buildOrderEmail({
   productName,
   orderReference,
@@ -56,44 +102,20 @@ export function buildOrderEmail({
     ? "Your product role and buyer channels are in our server, on the Discord account you connected."
     : "Join our Discord server for support and product updates.";
 
-  const button = (url, label, background) => `
-              <table role="presentation" cellpadding="0" cellspacing="0" border="0"><tr>
-                <td bgcolor="${background}" style="border-radius:8px">
-                  <a href="${escapeHtml(url)}" style="display:inline-block;padding:15px 28px;${FONT};font-size:16px;font-weight:bold;color:#ffffff;text-decoration:none">${label}</a>
-                </td>
-              </tr></table>`;
-
-  const section = (content, style = "") => `
-          <tr><td style="padding:28px 32px;border-top:1px solid #e6e9ef;${FONT};font-size:15px;line-height:1.6;color:#334155;${style}">${content}
-          </td></tr>`;
-
-  const heading = (text) =>
-    `<h2 style="margin:0 0 12px;font-size:18px;line-height:1.3;color:#0f172a">${text}</h2>`;
-
   const row = (label, value) => `
                 <tr>
                   <td style="padding:6px 12px 6px 0;${FONT};font-size:14px;color:#64748b">${label}</td>
                   <td align="right" style="padding:6px 0;${FONT};font-size:14px;font-weight:bold;color:#0f172a">${escapeHtml(value)}</td>
                 </tr>`;
 
-  const html = `<!doctype html>
-<html lang="en">
-  <head>
-    <meta charset="utf-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1">
-    <meta name="color-scheme" content="light">
-    <title>Your order is ready</title>
-  </head>
-  <body style="margin:0;padding:0;background:#eef1f6">
-    <div style="display:none;max-height:0;overflow:hidden">Your payment is approved. Download ${escapeHtml(productName)} now.</div>
-    <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" bgcolor="#eef1f6">
-      <tr><td align="center" style="padding:24px 12px">
-        <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" bgcolor="#ffffff" style="max-width:600px;border-radius:14px;overflow:hidden">
-          ${bannerUrl ? `<tr><td bgcolor="#f97b0b"><img src="${escapeHtml(bannerUrl)}" width="600" alt="Kapitan Tambay" style="display:block;width:100%;height:auto;border:0;font-size:17px;color:#111827"></td></tr>` : `<tr><td bgcolor="#0b1220" style="padding:20px 32px;${FONT};font-size:17px;font-weight:bold;color:#ffffff">
-            KAPITAN <span style="color:#ff9147">TAMBAY</span>
-          </td></tr>`}${imageUrl ? `
-          <tr><td bgcolor="#0b1220"><img src="${escapeHtml(imageUrl)}" width="600" alt="${escapeHtml(productName)}" style="display:block;width:100%;height:auto;border:0"></td></tr>` : ""}
-          <tr><td style="padding:32px;${FONT};font-size:15px;line-height:1.6;color:#334155">
+  const html = emailPage({
+    title: "Your order is ready",
+    preview: `Your payment is approved. Download ${productName} now.`,
+    orderReference,
+    bannerUrl,
+    imageUrl,
+    imageAlt: productName,
+    body: `<tr><td style="padding:32px;${FONT};font-size:15px;line-height:1.6;color:#334155">
               <p style="margin:0 0 8px;font-size:14px;font-weight:bold;color:#15803d">✓ Payment approved</p>
               <h1 style="margin:0 0 12px;font-size:26px;line-height:1.25;color:#0f172a">${escapeHtml(productName)} is ready</h1>
               <p style="margin:0 0 24px">Thank you for your purchase. Your files are ready to download.</p>${button(downloadUrl, "Download your product", "#c2410c")}
@@ -106,15 +128,8 @@ export function buildOrderEmail({
               ${heading("Note from the store")}
               <p style="margin:0">${escapeHtml(note).replace(/\n/g, "<br>")}</p>`) : ""}${inviteUrl ? section(`
               ${heading("Discord")}
-              <p style="margin:0 0 18px">${discordText}</p>${button(inviteUrl, discordLinked ? "Open Discord" : "Join Discord", "#4752c4")}`) : ""}${section(`
-              ${heading("Need help?")}
-              <p style="margin:0">Reply to this email, or message us on <a href="${SUPPORT.discord}" style="color:#c2410c">Discord</a> or <a href="${SUPPORT.facebook}" style="color:#c2410c">Facebook</a>. Include your order reference: <strong>${escapeHtml(orderReference)}</strong></p>`)}
-        </table>
-        <p style="margin:18px 0 0;${FONT};font-size:12px;color:#64748b">You received this because you bought from Kapitan Tambay.</p>
-      </td></tr>
-    </table>
-  </body>
-</html>`;
+              <p style="margin:0 0 18px">${discordText}</p>${button(inviteUrl, discordLinked ? "Open Discord" : "Join Discord", "#4752c4")}`) : ""}`,
+  });
 
   const text = [
     `${productName} is ready`,
@@ -126,7 +141,7 @@ export function buildOrderEmail({
     note && `Note from the store:\n${note}`,
     inviteUrl && `${discordText}\n${inviteUrl}`,
     orderPageUrl && `Need a new download link? Open My orders:\n${orderPageUrl}`,
-    `Need help? Reply to this email, or message us:\nDiscord: ${SUPPORT.discord}\nFacebook: ${SUPPORT.facebook}`,
+    HELP_TEXT,
   ].filter(Boolean).join("\n\n");
 
   return {
@@ -211,6 +226,83 @@ export function buildPurchaseDM({
       ["My orders", orderPageUrl],
       ["Get help", SUPPORT.discord],
     ]),
+  };
+}
+
+const NOTICES = {
+  received: {
+    subject: "We received your order",
+    label: "Payment being checked",
+    labelColor: "#92400e",
+    text: "Thank you! We're checking your payment now. We'll email you when your files are ready, so you don't need to order again.",
+    button: "Track your order",
+  },
+  receipt_needed: {
+    subject: "Action needed: please send a new receipt",
+    label: "New receipt needed",
+    labelColor: "#b91c1c",
+    text: "We couldn't confirm your payment from the receipt you sent. Please upload a clear one on this same order. You don't need to pay or order again.",
+    button: "Send a new receipt",
+  },
+  rejected: {
+    subject: "We couldn't approve your payment",
+    label: "Payment not approved",
+    labelColor: "#b91c1c",
+    text: "We couldn't approve the payment for this order. If you think this is a mistake, message us and we'll check it again.",
+    button: "View your order",
+  },
+};
+
+/** News about an order that is not approved. Returns an email and a DM. */
+export function buildNotice({
+  kind,
+  productName,
+  orderReference,
+  orderPageUrl,
+  reason = "",
+  bannerUrl = null,
+}) {
+  const notice = NOTICES[kind];
+
+  return {
+    email: {
+      subject: `${notice.subject} (${orderReference})`,
+      html: emailPage({
+        title: notice.subject,
+        preview: notice.text,
+        orderReference,
+        bannerUrl,
+        body: `<tr><td style="padding:32px;${FONT};font-size:15px;line-height:1.6;color:#334155">
+              <p style="margin:0 0 8px;font-size:14px;font-weight:bold;color:${notice.labelColor}">${notice.label}</p>
+              <h1 style="margin:0 0 12px;font-size:24px;line-height:1.3;color:#0f172a">${escapeHtml(productName)}</h1>
+              <p style="margin:0 0 24px">${notice.text}</p>${reason ? `
+              <p style="margin:0 0 24px;padding:14px 16px;background:#f1f5f9;border-radius:8px;color:#0f172a"><strong>Reason:</strong> ${escapeHtml(reason).replace(/\n/g, "<br>")}</p>` : ""}${orderPageUrl ? button(orderPageUrl, notice.button, "#c2410c") : ""}
+          </td></tr>`,
+      }),
+      text: [
+        `${notice.subject}\n${productName} (${orderReference})`,
+        notice.text,
+        reason && `Reason: ${reason}`,
+        orderPageUrl && `${notice.button}:\n${orderPageUrl}`,
+        HELP_TEXT,
+      ].filter(Boolean).join("\n\n"),
+    },
+    dm: {
+      embeds: [{
+        color: BRAND_COLOR,
+        title: notice.label,
+        description: [
+          `**${productName}**`,
+          notice.text,
+          reason && `**Reason:** ${reason}`,
+        ].filter(Boolean).join("\n\n"),
+        footer: { text: orderReference },
+      }],
+      components: linkButtons([
+        [notice.button, orderPageUrl],
+        ["Get help", SUPPORT.discord],
+      ]),
+    },
   };
 }
 

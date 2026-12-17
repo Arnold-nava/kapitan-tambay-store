@@ -3,6 +3,7 @@ import "../../styles/checkout.css";
 import { createClient } from "@supabase/supabase-js";
 import { toast } from "../../toast.js";
 import { connectDiscord, joinServerAfterConnect } from "../discord/connect.js";
+import { loadOpenOrders, orderUrl } from "../order/order-api.js";
 import { rememberOrder, setCurrentOrder } from "../order/recent-orders.js";
 
 const $ = (selector, root = document) => root.querySelector(selector);
@@ -860,7 +861,10 @@ function bindEvents() {
     if (!button) return;
 
     selectPaymentMethod(button.dataset.paymentMethodId);
+    saveDraft();
   });
+
+  form?.addEventListener("input", saveDraft);
 
   $("#checkout-form")?.addEventListener("click", event => {
     const copyButton = event.target.closest("[data-copy-text]");
@@ -971,6 +975,48 @@ function setReceiptFile(file) {
   dropzone.classList.add("has-file");
 }
 
+// DRAFT
+
+const draftKey = () => `kt-checkout-${product.slug}`;
+
+function readDraft() {
+  try {
+    return JSON.parse(sessionStorage.getItem(draftKey())) || {};
+  } catch {
+    return {};
+  }
+}
+
+/**
+ * Survives a reload or the trip to Discord. Forgotten when the tab closes.
+ * Browsers do not allow the receipt file to be restored.
+ */
+function saveDraft() {
+  const draft = {
+    email: $("#checkout-email").value,
+    payment_reference: $("[name=payment_reference]").value,
+    payment_method: $("#payment-method").value,
+    // Sending twice with the same key returns the first order.
+    order_key: readDraft().order_key || crypto.randomUUID()
+  };
+
+  try {
+    sessionStorage.setItem(draftKey(), JSON.stringify(draft));
+  } catch {
+    // Private browsing can block storage. Checkout still works.
+  }
+
+  return draft;
+}
+
+function restoreDraft() {
+  const draft = readDraft();
+
+  $("#checkout-email").value = draft.email || "";
+  $("[name=payment_reference]").value = draft.payment_reference || "";
+  if (draft.payment_method) selectPaymentMethod(draft.payment_method);
+}
+
 // ORDER SUBMISSION
 
 async function submitOrder(form) {
@@ -1020,10 +1066,12 @@ async function submitOrder(form) {
   button.disabled = true;
   button.textContent = "Submitting order...";
   status.textContent = "";
+  const hideBusy = showBusy();
 
   try {
     const formData = new FormData(form);
     formData.set("product_slug", product.slug);
+    formData.set("order_key", saveDraft().order_key);
 
     const headers = { apikey: SUPABASE_KEY };
 
@@ -1042,71 +1090,93 @@ async function submitOrder(form) {
 
     const result = await response.json().catch(() => ({}));
 
+    if (response.status === 409 && result.open_order) {
+      hideBusy();
+      rememberOrder(result.open_order.order_reference, product.name, result.open_order.order_key);
+      showOpenOrder(result.open_order, false);
+      return;
+    }
+
     if (!response.ok || !result.success) {
       throw new Error(
         result.error || result.message || "Unable to submit your order."
       );
     }
 
-    rememberOrder(result.order_reference, product.name);
+    rememberOrder(result.order_reference, product.name, result.order_key);
     setCurrentOrder({
-      email: formData.get("email"),
-      order_reference: result.order_reference
+      order_reference: result.order_reference,
+      key: result.order_key,
+      isNew: true
     });
-    showSuccess(result.order_reference);
+    sessionStorage.removeItem(draftKey());
+    hideBusy();
+    // Back must not return to the form and send the order twice.
+    window.location.replace("/order");
   } catch (error) {
+    hideBusy();
     console.error("Checkout submission failed:", error);
 
-    status.textContent =
-      error.message || "Something went wrong. Please try again.";
+    // fetch throws a TypeError when the connection fails.
+    status.textContent = error instanceof TypeError
+      ? "The connection was lost. Check your internet and send it again. We won't create a second order."
+      : error.message || "Something went wrong. Please try again.";
 
     button.disabled = false;
     button.innerHTML = `Submit order <span>↗</span>`;
   }
 }
 
-function showSuccess(reference) {
+/** Covers the page while the receipt uploads, so nobody leaves too early. */
+function showBusy() {
+  const cover = document.createElement("div");
+  cover.className = "kt-busy";
+  cover.setAttribute("role", "status");
+  cover.innerHTML = `
+    <div>
+      <span class="kt-spinner"></span>
+      <strong>Sending your order</strong>
+      <p>We're uploading your receipt. Please keep this page open.</p>
+    </div>`;
+  document.body.append(cover);
+
+  const warn = (event) => event.preventDefault();
+  window.addEventListener("beforeunload", warn);
+
+  return () => {
+    window.removeEventListener("beforeunload", warn);
+    cover.remove();
+  };
+}
+
+/** Replaces the form when this product already has an unfinished order. */
+function showOpenOrder(order, canOrderAgain) {
   const card = $("#checkout-form-card");
-  if (!card) return;
+  const form = $("#checkout-form");
+  const needsReceipt = order.status === "receipt_needed";
 
-  const safeReference = String(reference || "ORDER RECEIVED");
+  const notice = document.createElement("div");
+  notice.className = "kt-open-order";
+  notice.innerHTML = `
+    <h2>${needsReceipt ? "We need a new receipt" : "You already ordered this"}</h2>
+    <p>${needsReceipt
+      ? "We couldn't confirm the receipt for your order. Send a new one there. You don't need to pay or order again."
+      : "We're still checking your payment. You don't need to order again."}</p>
+    <p class="kt-open-order-reference">Order ${escapeHTML(order.order_reference)}</p>
+    <a class="kt-submit-button" href="${escapeHTML(orderUrl(order.order_reference, order.order_key))}">
+      ${needsReceipt ? "Send a new receipt" : "View your order"}
+    </a>
+    ${canOrderAgain
+      ? `<button type="button" class="kt-order-again">This is a different order</button>`
+      : ""}`;
 
-  card.innerHTML = `
-    <div class="kt-success">
-      <div class="kt-success-icon">✓</div>
-      <p class="eyebrow">ORDER SUBMITTED</p>
-      <h2>Your order is under review.</h2>
+  form.hidden = true;
+  card.prepend(notice);
 
-      <p>
-        We received your order and payment receipt.
-        Your payment has not yet been approved.
-      </p>
-
-      <div class="kt-reference">
-        <span>YOUR ORDER REFERENCE</span>
-        <strong>${escapeHTML(safeReference)}</strong>
-
-        <button type="button" id="copy-reference">
-          Copy reference
-        </button>
-      </div>
-
-      <p class="kt-success-note">
-        Keep this reference. We'll email your download after your payment
-        is approved. You can check the status any time with this reference
-        and your email address.
-      </p>
-
-      <a href="/order" class="kt-submit-button">
-        Track your order <span>↗</span>
-      </a>
-    </div>
-  `;
-
-  $("#copy-reference")?.addEventListener("click", async event => {
-    const button = event.currentTarget;
-
-    await copyPaymentText(safeReference, button);
+  $(".kt-order-again", notice)?.addEventListener("click", () => {
+    notice.remove();
+    form.hidden = false;
+    $("#checkout-email").focus();
   });
 }
 
@@ -1132,11 +1202,12 @@ async function initialize() {
   }
 
   try {
-    const [products, settings] = await Promise.all([
+    const [products, settings, openOrders] = await Promise.all([
       api(
         `products?select=*&slug=eq.${encodeURIComponent(slug)}&is_active=eq.true&limit=1`
       ),
-      api("site_settings?select=value&key=eq.payment_methods")
+      api("site_settings?select=value&key=eq.payment_methods"),
+      loadOpenOrders()
     ]);
 
     product = products[0];
@@ -1159,6 +1230,13 @@ async function initialize() {
     joinServerAfterConnect(discordSession);
 
     renderPage();
+    restoreDraft();
+
+    const openOrder = openOrders.find((order) =>
+      order.product_name === product.name &&
+      ["pending_review", "receipt_needed"].includes(order.status)
+    );
+    if (openOrder) showOpenOrder(openOrder, true);
 
     supabase.auth.onAuthStateChange((_event, session) => {
       discordSession = session;

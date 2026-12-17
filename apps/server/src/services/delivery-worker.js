@@ -6,6 +6,7 @@ import { sendAlert } from "./alerts.js";
 import { createDiscordApi } from "./discord-api.js";
 import { startDiscordBot } from "./discord-bot.js";
 import {
+  buildNotice,
   buildOrderEmail,
   buildPurchaseDM,
   pickChannels,
@@ -58,7 +59,7 @@ async function updateProcessing(supabase, delivery, changes) {
 async function loadDeliveryDetails(supabase, delivery) {
   const { data: order, error: orderError } = await supabase
     .from("orders")
-    .select("id, order_reference, customer_id, product_id, product_name_snapshot, amount_due, currency, status, discord_user_id")
+    .select("id, order_reference, access_key, customer_id, product_id, product_name_snapshot, amount_due, currency, status, discord_user_id")
     .eq("id", delivery.order_id)
     .single();
 
@@ -89,6 +90,12 @@ async function loadDeliveryDetails(supabase, delivery) {
   };
 }
 
+/** Opens this order without signing in. After #, so it stays out of server logs. */
+function orderPageUrl({ storeUrl }, order) {
+  return storeUrl &&
+    `${storeUrl}/order#ref=${order.order_reference}&key=${order.access_key}`;
+}
+
 /** What the email and the Discord message both show. */
 async function messageDetails({ supabase, config }, details) {
   const { order, product, productName } = details;
@@ -107,7 +114,7 @@ async function messageDetails({ supabase, config }, details) {
       ? `${config.storeUrl}/_vercel/image?url=${encodeURIComponent(original)}&w=640&q=75`
       : null,
     note: product.delivery_note || "",
-    orderPageUrl: config.storeUrl && `${config.storeUrl}/order`,
+    orderPageUrl: orderPageUrl(config, order),
   };
 }
 
@@ -136,6 +143,10 @@ async function loadPicture(url, cid) {
     console.error(`Could not load the ${cid} picture:`, error.message);
     return null;
   }
+}
+
+function loadBanner({ storeUrl }) {
+  return loadPicture(storeUrl && `${storeUrl}/images/email-banner.jpg`, "banner");
 }
 
 /** Channel links are a bonus, so a failure never blocks the delivery. */
@@ -179,29 +190,7 @@ function messageIdDomain(config) {
   return domain || new URL(config.supabaseUrl).hostname;
 }
 
-async function deliverEmail({ supabase, mailer, config }, delivery, details) {
-  const recipient = delivery.recipient || details.customer.email;
-  if (!recipient) throw new Error("Customer email is missing.");
-
-  const { order, product } = details;
-
-  const shown = await messageDetails({ supabase, config }, details);
-  const [banner, picture] = await Promise.all([
-    loadPicture(config.storeUrl && `${config.storeUrl}/images/email-banner.jpg`, "banner"),
-    loadPicture(shown.imageUrl, "product"),
-  ]);
-
-  const message = buildOrderEmail({
-    ...shown,
-    bannerUrl: banner && "cid:banner",
-    imageUrl: picture && "cid:product",
-    guideUrl: config.storeUrl && product.slug
-      ? `${config.storeUrl}/#product/${encodeURIComponent(product.slug)}`
-      : null,
-    inviteUrl: config.discordInviteUrl,
-    discordLinked: Boolean(order.discord_user_id && product.discord_role_id),
-  });
-
+async function sendEmail({ supabase, mailer, config }, delivery, recipient, message, pictures) {
   // SMTP cannot guarantee exactly-once delivery. Exhaust the retry count
   // before contacting it, so a crash after acceptance never sends twice.
   await updateProcessing(supabase, delivery, {
@@ -217,7 +206,7 @@ async function deliverEmail({ supabase, mailer, config }, delivery, details) {
       replyTo: config.emailReplyTo,
       to: recipient,
       messageId: `<order-${delivery.id}-${Date.now()}@${messageIdDomain(config)}>`,
-      attachments: [banner, picture].filter(Boolean),
+      attachments: pictures.filter(Boolean),
       ...message,
     });
 
@@ -229,6 +218,60 @@ async function deliverEmail({ supabase, mailer, config }, delivery, details) {
       });
     }
 
+    throw error;
+  }
+}
+
+async function deliverEmail({ supabase, mailer, config }, delivery, details) {
+  const recipient = delivery.recipient || details.customer.email;
+  if (!recipient) throw new Error("Customer email is missing.");
+
+  const { order, product } = details;
+
+  const shown = await messageDetails({ supabase, config }, details);
+  const [banner, picture] = await Promise.all([
+    loadBanner(config),
+    loadPicture(shown.imageUrl, "product"),
+  ]);
+
+  const message = buildOrderEmail({
+    ...shown,
+    bannerUrl: banner && "cid:banner",
+    imageUrl: picture && "cid:product",
+    guideUrl: config.storeUrl && product.slug
+      ? `${config.storeUrl}/#product/${encodeURIComponent(product.slug)}`
+      : null,
+    inviteUrl: config.discordInviteUrl,
+    discordLinked: Boolean(order.discord_user_id && product.discord_role_id),
+  });
+
+  return sendEmail({ supabase, mailer, config }, delivery, recipient, message, [banner, picture]);
+}
+
+async function sendDiscordMessage({ supabase, discord }, delivery, message) {
+  // Persisted before sending, so a crash cannot cause a duplicate DM.
+  await updateProcessing(supabase, delivery, {
+    provider_message_id: DM_STARTED,
+  });
+
+  try {
+    const dm = await discord.sendDM(delivery.recipient, message);
+
+    return dm.sent
+      ? { messageId: dm.messageId }
+      : {
+          messageId: null,
+          note: "The customer does not accept Discord messages.",
+        };
+  } catch (error) {
+    if (error.uncertain) {
+      return {
+        messageId: DM_STARTED,
+        note: `DM outcome uncertain: ${error.message}`.slice(0, 500),
+      };
+    }
+
+    await updateProcessing(supabase, delivery, { provider_message_id: null });
     throw error;
   }
 }
@@ -261,31 +304,39 @@ async function deliverDiscord({ supabase, discord, config }, delivery, details) 
     channels: await loadChannels(discord, roleId, member),
   });
 
-  // Persisted before sending, so a crash cannot cause a duplicate DM.
-  await updateProcessing(supabase, delivery, {
-    provider_message_id: DM_STARTED,
+  return sendDiscordMessage({ supabase, discord }, delivery, message);
+}
+
+/** News about an order that is not approved, such as a request for a receipt. */
+async function deliverNotice(context, delivery, channel, kind) {
+  const { supabase, config, discord } = context;
+
+  const { data: order, error } = await supabase
+    .from("orders")
+    .select("id, order_reference, access_key, product_name_snapshot, payment:payments(reviewer_note)")
+    .eq("id", delivery.order_id)
+    .single();
+
+  if (error) throw error;
+
+  const banner = channel === "email" ? await loadBanner(config) : null;
+  const notice = buildNotice({
+    kind,
+    productName: order.product_name_snapshot,
+    orderReference: order.order_reference,
+    orderPageUrl: orderPageUrl(config, order),
+    reason: kind === "received" ? "" : [order.payment].flat()[0]?.reviewer_note || "",
+    bannerUrl: banner && "cid:banner",
   });
 
-  try {
-    const dm = await discord.sendDM(userId, message);
-
-    return dm.sent
-      ? { messageId: dm.messageId }
-      : {
-          messageId: null,
-          note: "Role handled, but the customer does not accept DMs.",
-        };
-  } catch (error) {
-    if (error.uncertain) {
-      return {
-        messageId: DM_STARTED,
-        note: `DM outcome uncertain: ${error.message}`.slice(0, 500),
-      };
-    }
-
-    await updateProcessing(supabase, delivery, { provider_message_id: null });
-    throw error;
+  if (channel === "email") {
+    return sendEmail(context, delivery, delivery.recipient, notice.email, [banner]);
   }
+
+  if (!discord) throw new Error("Discord bot configuration is missing.");
+  if (delivery.provider_message_id) return { messageId: delivery.provider_message_id };
+
+  return sendDiscordMessage(context, delivery, notice.dm);
 }
 
 async function markFailed({ supabase, config }, delivery, error) {
@@ -329,14 +380,17 @@ async function markFailed({ supabase, config }, delivery, error) {
 export async function processDelivery(context, delivery) {
   const { supabase } = context;
 
-  try {
-    const details = await loadDeliveryDetails(supabase, delivery);
+  // "email" and "discord" deliver the product. "email_rejected" is a notice.
+  const [, channel, notice] = delivery.channel.match(/^([a-z]+)_(.+)$/) || [];
 
+  try {
     let result;
-    if (delivery.channel === "email") {
-      result = await deliverEmail(context, delivery, details);
+    if (notice) {
+      result = await deliverNotice(context, delivery, channel, notice);
+    } else if (delivery.channel === "email") {
+      result = await deliverEmail(context, delivery, await loadDeliveryDetails(supabase, delivery));
     } else if (delivery.channel === "discord") {
-      result = await deliverDiscord(context, delivery, details);
+      result = await deliverDiscord(context, delivery, await loadDeliveryDetails(supabase, delivery));
     } else {
       throw new Error(`Unsupported delivery channel: ${delivery.channel}`);
     }

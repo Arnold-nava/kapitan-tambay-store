@@ -177,8 +177,52 @@ button.kt-order-discord {
   color: var(--muted);
 }
 
+.kt-progress {
+  display: flex;
+  gap: 8px;
+  margin: 0 0 24px;
+  padding: 0;
+  list-style: none;
+}
+
+.kt-progress li {
+  display: flex;
+  flex: 1;
+  align-items: center;
+  gap: 8px;
+  padding-top: 12px;
+  border-top: 3px solid var(--line);
+  color: var(--muted);
+  font-size: 13px;
+}
+
+.kt-progress li[data-done] {
+  border-color: #69d9a1;
+  color: #69d9a1;
+}
+
+.kt-progress li[aria-current] {
+  border-color: var(--orange-light);
+  color: #fff;
+  font-weight: 700;
+}
+
+.kt-progress-dot {
+  width: 8px;
+  height: 8px;
+  flex-shrink: 0;
+  border-radius: 50%;
+  background: currentColor;
+}
+
+.kt-progress .kt-spinner {
+  width: 14px;
+  height: 14px;
+  flex-shrink: 0;
+}
+
 .kt-order-result {
-  margin-top: 20px;
+  margin-bottom: 20px;
   color: #dce5f1;
   font-size: 14px;
   line-height: 1.6;
