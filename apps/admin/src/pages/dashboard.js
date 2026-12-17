@@ -180,7 +180,7 @@ export async function renderDashboard(app, user) {
     app.querySelector("#stat-pending").textContent =
       orders.filter((order) => order.status === "pending_review").length;
     app.querySelector("#stat-verified").textContent =
-      orders.filter((order) => order.status === "verified").length;
+      orders.filter((order) => order.status === "approved").length;
     app.querySelector("#stat-rejected").textContent =
       orders.filter((order) => order.status === "rejected").length;
   }
