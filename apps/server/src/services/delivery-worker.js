@@ -287,19 +287,44 @@ async function markSkipped(supabase, delivery, reason) {
   if (error) throw error;
 }
 
+
 async function markFailed(supabase, delivery, error) {
-  const finalAttempt = delivery.attempt_count >= MAX_ATTEMPTS;
+  // Read the latest database attempt count.
+  // Email attempts may have already been reserved as MAX_ATTEMPTS.
+  const { data: current, error: readError } = await supabase
+    .from("deliveries")
+    .select("attempt_count, status")
+    .eq("id", delivery.id)
+    .maybeSingle();
+
+  if (readError || !current) {
+    console.error(
+      `Could not inspect delivery ${delivery.id}. Leaving it for manual review.`,
+      readError || error
+    );
+    return;
+  }
+
+  if (current.status !== "processing") {
+    console.warn(
+      `Delivery ${delivery.id} is no longer processing. No failure update made.`
+    );
+    return;
+  }
+
+  const currentAttempts = Number(current.attempt_count || 0);
+  const finalAttempt = currentAttempts >= MAX_ATTEMPTS;
 
   const delayMinutes = Math.min(
     60,
-    2 ** Math.max(1, delivery.attempt_count)
+    2 ** Math.max(1, currentAttempts)
   );
 
   const nextAttempt = finalAttempt
     ? null
     : new Date(Date.now() + delayMinutes * 60_000).toISOString();
 
-  const { error: updateError } = await supabase
+  const { data, error: updateError } = await supabase
     .from("deliveries")
     .update({
       status: "failed",
@@ -308,13 +333,17 @@ async function markFailed(supabase, delivery, error) {
       locked_at: null,
       updated_at: new Date().toISOString(),
     })
-    .eq("id", delivery.id);
+    .eq("id", delivery.id)
+    .eq("status", "processing")
+    .select("id")
+    .maybeSingle();
 
-  if (updateError) {
+  if (updateError || !data) {
     console.error(
-      "Could not update failed delivery:",
-      updateError
+      `Could not update failed delivery ${delivery.id}:`,
+      updateError || "Delivery status changed."
     );
+    return;
   }
 
   if (finalAttempt) {
@@ -329,6 +358,7 @@ async function markFailed(supabase, delivery, error) {
     );
   }
 }
+
 
 async function processDelivery(supabase, mailer, config, delivery) {
   try {
