@@ -1,4 +1,5 @@
 import { confirmAction, rowsSkeleton, toast } from "../components/feedback.js";
+import { keepFresh } from "../services/live.js";
 import { getInsights, retryDelivery } from "../services/insights.service.js";
 
 const WAITING_PREFIX = "WAITING_FOR_JOIN";
@@ -56,12 +57,26 @@ export async function renderInsightsPage(container, pageId) {
   const body = container.querySelector("[data-body]");
   const refresh = container.querySelector("[data-refresh]");
 
-  async function load() {
-    refresh.disabled = true;
+  let shown = "";
+
+  async function load({ silent = false } = {}) {
+    if (!silent) refresh.disabled = true;
 
     try {
-      body.innerHTML = page.render(await getInsights());
+      const html = page.render(await getInsights());
+
+      // Redraw only on real changes, so a click or keyboard focus is not lost.
+      if (html !== shown) {
+        shown = html;
+        body.innerHTML = html;
+      }
     } catch (error) {
+      if (silent) {
+        console.error("Live update failed:", error);
+        return;
+      }
+
+      shown = "";
       body.innerHTML = `
         <div class="dashboard-error">
           <strong>Unable to load ${page.title.toLowerCase()}.</strong>
@@ -72,7 +87,7 @@ export async function renderInsightsPage(container, pageId) {
     }
   }
 
-  refresh.addEventListener("click", load);
+  refresh.addEventListener("click", () => load());
 
   body.addEventListener("click", async (event) => {
     const button = event.target.closest("[data-retry]");
@@ -104,6 +119,10 @@ export async function renderInsightsPage(container, pageId) {
   });
 
   await load();
+  keepFresh(
+    () => load({ silent: true }),
+    () => body.isConnected && !container.hidden
+  );
 }
 
 function renderSales({ totals, products, months, failed_deliveries: failed }) {

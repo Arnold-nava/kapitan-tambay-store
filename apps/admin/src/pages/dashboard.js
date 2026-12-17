@@ -6,6 +6,7 @@ import { renderOrderTable } from "../components/order-table.js";
 import { renderReviewModal } from "../components/review-modal.js";
 import { renderProductsPage } from "./products.js";
 import { renderPaymentMethodsPage } from "./payment-methods.js";
+import { keepFresh } from "../services/live.js";
 import { rowsSkeleton, toast } from "../components/feedback.js";
 import { INSIGHT_PAGES, renderInsightsPage } from "./insights.js";
 
@@ -17,6 +18,13 @@ const REVIEW_DONE = {
   rejected: "Order rejected.",
   resubmission_requested: "New receipt requested. Please message the customer.",
 };
+
+function waitingReceipts(orders) {
+  return orders.filter((order) => {
+    const payment = Array.isArray(order.payment) ? order.payment[0] : order.payment;
+    return order.status === "pending_review" && payment?.status === "pending";
+  });
+}
 
 export async function renderDashboard(app, user) {
   app.innerHTML = `
@@ -188,8 +196,9 @@ export async function renderDashboard(app, user) {
     const paymentMethodsContainer = app.querySelector("#payment-methods-page-content");
 
   let orders = [];
-  let loading = false;
+  let loading = null;
   let loadedAt = 0;
+  let shownTable = "";
 
   function updateStats() {
     app.querySelector("#stat-total").textContent = orders.length;
@@ -201,10 +210,53 @@ export async function renderDashboard(app, user) {
       orders.filter((order) => order.status === "rejected").length;
   }
 
-  async function loadOrders() {
-    if (loading) return;
+  async function loadOrders({ silent = false } = {}) {
+    if (loading) {
+      if (silent) return;
+      // That request may predate a review, so wait and then load again.
+      await loading;
+    }
 
-    loading = true;
+    loading = fetchOrders(silent);
+    await loading;
+    loading = null;
+  }
+
+  function showOrders(latest) {
+    const known = new Set(waitingReceipts(orders).map((order) => order.id));
+    const added = waitingReceipts(latest).filter((order) => !known.has(order.id));
+
+    if (loadedAt && added.length) {
+      toast(
+        added.length === 1
+          ? `New receipt to review: ${added[0].order_reference}`
+          : `${added.length} new receipts to review`
+      );
+    }
+
+    orders = latest;
+    loadedAt = Date.now();
+    updateStats();
+
+    // Redraw only on real changes, so a click or keyboard focus is not lost.
+    const html = renderOrderTable(orders);
+    if (html === shownTable) return;
+
+    shownTable = html;
+    ordersContent.innerHTML = html;
+    allOrdersContent.innerHTML = html;
+  }
+
+  async function fetchOrders(silent) {
+    if (silent) {
+      try {
+        showOrders(await getOrders());
+      } catch (error) {
+        // The next check tries again. Only manual refreshes show an error.
+        console.error("Live order update failed:", error);
+      }
+      return;
+    }
 
     [refreshButton, refreshOrdersPage].forEach((button) => {
       if (button) {
@@ -219,12 +271,7 @@ export async function renderDashboard(app, user) {
     }
 
     try {
-      orders = await getOrders();
-      loadedAt = Date.now();
-      updateStats();
-
-      ordersContent.innerHTML = renderOrderTable(orders);
-      allOrdersContent.innerHTML = renderOrderTable(orders);
+      showOrders(await getOrders());
     } catch (error) {
       console.error("Unable to load orders:", error);
 
@@ -245,11 +292,10 @@ export async function renderDashboard(app, user) {
         </div>
       `;
 
+      shownTable = "";
       ordersContent.innerHTML = errorHTML;
       allOrdersContent.innerHTML = errorHTML;
     } finally {
-      loading = false;
-
       [refreshButton, refreshOrdersPage].forEach((button) => {
         if (button) {
           button.disabled = false;
@@ -348,8 +394,8 @@ export async function renderDashboard(app, user) {
   bindOrderActions(ordersContent);
   bindOrderActions(allOrdersContent);
 
-  refreshButton.addEventListener("click", loadOrders);
-  refreshOrdersPage.addEventListener("click", loadOrders);
+  refreshButton.addEventListener("click", () => loadOrders());
+  refreshOrdersPage.addEventListener("click", () => loadOrders());
 
  async function navigateTo(page) {
   const validPages = [
@@ -438,6 +484,19 @@ export async function renderDashboard(app, user) {
   });
 
   await loadOrders();
+  keepFresh(() => loadOrders({ silent: true }), () => ordersContent.isConnected);
+
+  // Links in Discord alerts open the order directly.
+  const linkedReference = new URLSearchParams(window.location.search).get("order");
+
+  if (linkedReference && loadedAt) {
+    window.history.replaceState(null, "", window.location.pathname);
+    navigateTo("orders");
+
+    const linked = orders.find((order) => order.order_reference === linkedReference);
+    if (linked) openReview(linked.id);
+    else toast("That order is not in the latest 100 orders.", "error");
+  }
 }
 
 function escapeHTML(value) {

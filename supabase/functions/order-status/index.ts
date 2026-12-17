@@ -1,5 +1,6 @@
 import { createClient } from "npm:@supabase/supabase-js@2.95.0";
 import { corsHeaders, json } from "../_shared/http.ts";
+import { notifyReceipt } from "../_shared/notify.ts";
 
 const DOWNLOAD_SECONDS = 60 * 60;
 const MAX_RECEIPT_BYTES = 5 * 1024 * 1024;
@@ -29,7 +30,64 @@ function zipFileName(productName: string) {
 
 const first = (value: any) => (Array.isArray(value) ? value[0] : value);
 
-async function findOrder(admin: any, email: string, reference: string) {
+/** The signed-in customer's verified Discord ID, or null. */
+async function getDiscordId(admin: any, req: Request): Promise<string | null> {
+  const token = req.headers.get("Authorization")?.replace(/^Bearer /, "");
+  if (!token) return null;
+
+  const { data, error } = await admin.auth.getUser(token);
+  if (error || !data?.user) return null;
+
+  // Only identity_data is verified. Users can edit their own user_metadata.
+  const identity = data.user.identities?.find(
+    (item: any) => item.provider === "discord"
+  )?.identity_data;
+
+  return String(identity?.provider_id || identity?.sub || "") || null;
+}
+
+function publicStatus(order: any) {
+  return order.status === "pending_review" &&
+      first(order.payment)?.status === "resubmission_requested"
+    ? "receipt_needed"
+    : order.status;
+}
+
+async function listOrders(admin: any, discordId: string) {
+  const { data, error } = await admin
+    .from("orders")
+    .select(`
+      order_reference,
+      product_name_snapshot,
+      amount_due,
+      currency,
+      status,
+      created_at,
+      payment:payments(status)
+    `)
+    .eq("discord_user_id", discordId)
+    .order("created_at", { ascending: false })
+    .limit(50);
+
+  if (error) throw error;
+
+  return (data ?? []).map((order: any) => ({
+    order_reference: order.order_reference,
+    product_name: order.product_name_snapshot,
+    amount: order.amount_due,
+    currency: order.currency,
+    status: publicStatus(order),
+    created_at: order.created_at,
+  }));
+}
+
+/** Returns the order only to its buyer: matching email or Discord account. */
+async function findOrder(
+  admin: any,
+  email: string,
+  discordId: string | null,
+  reference: string
+) {
   const { data, error } = await admin
     .from("orders")
     .select(`
@@ -40,6 +98,7 @@ async function findOrder(admin: any, email: string, reference: string) {
       currency,
       status,
       created_at,
+      discord_user_id,
       customer:customers(email),
       product:products(zip_storage_path),
       payment:payments(status, reviewer_note),
@@ -52,15 +111,16 @@ async function findOrder(admin: any, email: string, reference: string) {
   if (!data) return null;
 
   const customerEmail = String(first(data.customer)?.email ?? "").toLowerCase();
-  return customerEmail === email ? data : null;
+  const emailMatches = Boolean(email) && customerEmail === email;
+  const discordMatches = Boolean(discordId) && data.discord_user_id === discordId;
+
+  return emailMatches || discordMatches ? data : null;
 }
 
 async function describeOrder(admin: any, order: any) {
   const payment = first(order.payment);
   const product = first(order.product);
-  const needsReceipt =
-    order.status === "pending_review" &&
-    payment?.status === "resubmission_requested";
+  const status = publicStatus(order);
 
   let downloadUrl: string | null = null;
 
@@ -80,10 +140,10 @@ async function describeOrder(admin: any, order: any) {
     product_name: order.product_name_snapshot,
     amount: order.amount_due,
     currency: order.currency,
-    status: needsReceipt ? "receipt_needed" : order.status,
+    status,
     created_at: order.created_at,
     review_note:
-      needsReceipt || order.status === "rejected"
+      ["receipt_needed", "rejected"].includes(status)
         ? payment?.reviewer_note ?? null
         : null,
     download_url: downloadUrl,
@@ -130,16 +190,24 @@ Deno.serve(async (req: Request) => {
   }
 
   try {
+    const discordId = await getDiscordId(admin, req);
+
+    if (form.get("list") === "true") {
+      return discordId
+        ? json({ orders: await listOrders(admin, discordId) })
+        : json({ error: "Connect Discord to see your orders." }, 401);
+    }
+
     const email = String(form.get("email") ?? "").trim().toLowerCase();
     const reference = String(form.get("order_reference") ?? "")
       .trim()
       .toUpperCase();
 
-    if (!email || !/^KT-\d{8}-[0-9A-F]{8}$/.test(reference)) {
+    if ((!email && !discordId) || !/^KT-\d{8}-[0-9A-F]{8}$/.test(reference)) {
       return json({ error: NOT_FOUND }, 404);
     }
 
-    const order = await findOrder(admin, email, reference);
+    const order = await findOrder(admin, email, discordId, reference);
     if (!order) return json({ error: NOT_FOUND }, 404);
 
     const receipt = form.get("receipt");
@@ -195,8 +263,13 @@ Deno.serve(async (req: Request) => {
       throw resubmitError;
     }
 
-    const updated = await findOrder(admin, email, reference);
-    return json({ order: await describeOrder(admin, updated) });
+    const updated = await describeOrder(
+      admin,
+      await findOrder(admin, email, discordId, reference)
+    );
+    notifyReceipt("New receipt for an existing order", updated);
+
+    return json({ order: updated });
   } catch (error) {
     console.error("order-status failed:", error);
     return json({ error: "We could not load your order. Please try again." }, 500);

@@ -10,7 +10,7 @@ export function getRecentOrders() {
   }
 }
 
-/** Remembers the reference on this device only. The email is never stored. */
+/** Remembers the reference on this device. The email is not kept here. */
 export function rememberOrder(reference, productName) {
   const others = getRecentOrders().filter(
     (item) => item.reference !== reference
@@ -23,5 +23,24 @@ export function rememberOrder(reference, productName) {
     );
   } catch {
     // Private browsing can block storage. Looking up orders still works.
+  }
+}
+
+const CURRENT_KEY = "kt-current-order";
+
+/** The order being tracked, email included. Forgotten when the tab closes. */
+export function setCurrentOrder(order) {
+  try {
+    sessionStorage.setItem(CURRENT_KEY, JSON.stringify(order));
+  } catch {
+    // Private browsing can block storage. Looking up orders still works.
+  }
+}
+
+export function getCurrentOrder() {
+  try {
+    return JSON.parse(sessionStorage.getItem(CURRENT_KEY));
+  } catch {
+    return null;
   }
 }
