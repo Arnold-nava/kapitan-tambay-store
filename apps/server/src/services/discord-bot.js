@@ -60,18 +60,18 @@ export async function restoreMemberRoles({ supabase, discord }, userId) {
 }
 
 async function welcome({ config, discord }, userId) {
-  const content = buildWelcomeMessage(userId, config.storeUrl);
+  const message = buildWelcomeMessage(userId, config.storeUrl);
 
   if (config.discordWelcomeChannelId) {
     await discord.sendChannelMessage(
       config.discordWelcomeChannelId,
-      content,
+      message,
       userId
     );
     return;
   }
 
-  await discord.sendDM(userId, content);
+  await discord.sendDM(userId, message);
 }
 
 /** Each step runs even when an earlier one fails. */

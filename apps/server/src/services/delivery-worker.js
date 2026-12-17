@@ -57,7 +57,7 @@ async function updateProcessing(supabase, delivery, changes) {
 async function loadDeliveryDetails(supabase, delivery) {
   const { data: order, error: orderError } = await supabase
     .from("orders")
-    .select("id, order_reference, customer_id, product_id, product_name_snapshot, status, discord_user_id")
+    .select("id, order_reference, customer_id, product_id, product_name_snapshot, amount_due, currency, status, discord_user_id")
     .eq("id", delivery.order_id)
     .single();
 
@@ -67,7 +67,7 @@ async function loadDeliveryDetails(supabase, delivery) {
   const [productResult, customerResult] = await Promise.all([
     supabase
       .from("products")
-      .select("name, zip_storage_path, discord_role_id, delivery_note")
+      .select("name, zip_storage_path, discord_role_id, delivery_note, instructions, card_image_path")
       .eq("id", order.product_id)
       .single(),
     supabase
@@ -85,6 +85,29 @@ async function loadDeliveryDetails(supabase, delivery) {
     product: productResult.data,
     customer: customerResult.data,
     productName: order.product_name_snapshot || productResult.data.name,
+  };
+}
+
+/** What the email and the Discord message both show. */
+async function messageDetails({ supabase, config }, details) {
+  const { order, product, productName } = details;
+  const original =
+    product.card_image_path &&
+    `${config.supabaseUrl}/storage/v1/object/public/product-images/${encodeURI(product.card_image_path)}`;
+
+  return {
+    productName,
+    orderReference: order.order_reference,
+    downloadUrl: await createDownloadUrl(supabase, details),
+    amount: order.amount_due ?? null,
+    currency: order.currency,
+    // The originals are several MB. The store site serves a small copy.
+    imageUrl: config.storeUrl && original
+      ? `${config.storeUrl}/_vercel/image?url=${encodeURIComponent(original)}&w=640&q=75`
+      : null,
+    steps: Array.isArray(product.instructions) ? product.instructions : [],
+    note: product.delivery_note || "",
+    orderPageUrl: config.storeUrl && `${config.storeUrl}/order`,
   };
 }
 
@@ -123,16 +146,12 @@ async function deliverEmail({ supabase, mailer, config }, delivery, details) {
   const recipient = delivery.recipient || details.customer.email;
   if (!recipient) throw new Error("Customer email is missing.");
 
-  const { order, product, productName } = details;
+  const { order, product } = details;
 
   const message = buildOrderEmail({
-    productName,
-    orderReference: order.order_reference,
-    downloadUrl: await createDownloadUrl(supabase, details),
-    note: product.delivery_note || "",
+    ...(await messageDetails({ supabase, config }, details)),
     inviteUrl: config.discordInviteUrl,
     discordLinked: Boolean(order.discord_user_id && product.discord_role_id),
-    orderPageUrl: config.storeUrl && `${config.storeUrl}/order`,
   });
 
   // SMTP cannot guarantee exactly-once delivery. Exhaust the retry count
@@ -165,7 +184,7 @@ async function deliverEmail({ supabase, mailer, config }, delivery, details) {
   }
 }
 
-async function deliverDiscord({ supabase, discord }, delivery, details) {
+async function deliverDiscord({ supabase, discord, config }, delivery, details) {
   const userId = delivery.recipient;
 
   if (!userId) {
@@ -177,8 +196,7 @@ async function deliverDiscord({ supabase, discord }, delivery, details) {
   const member = await discord.getMember(userId);
   if (!member) return { waiting: true };
 
-  const { order, product, productName } = details;
-  const roleId = product.discord_role_id;
+  const roleId = details.product.discord_role_id;
 
   if (roleId && !member.roles.includes(roleId)) {
     await discord.addRole(userId, roleId);
@@ -189,11 +207,8 @@ async function deliverDiscord({ supabase, discord }, delivery, details) {
     return { messageId: delivery.provider_message_id };
   }
 
-  const content = buildPurchaseDM({
-    productName,
-    orderReference: order.order_reference,
-    downloadUrl: await createDownloadUrl(supabase, details),
-    note: product.delivery_note || "",
+  const message = buildPurchaseDM({
+    ...(await messageDetails({ supabase, config }, details)),
     roleAssigned: Boolean(roleId),
   });
 
@@ -203,7 +218,7 @@ async function deliverDiscord({ supabase, discord }, delivery, details) {
   });
 
   try {
-    const dm = await discord.sendDM(userId, content);
+    const dm = await discord.sendDM(userId, message);
 
     return dm.sent
       ? { messageId: dm.messageId }

@@ -333,6 +333,8 @@ Deno.serve(async (req: Request) => {
       product_name: product.name,
       amount: product.discount_price ?? product.price,
       currency: product.currency,
+      payment_method: paymentSnapshot.name,
+      discord_username: discordUsername,
     });
 
     return json({

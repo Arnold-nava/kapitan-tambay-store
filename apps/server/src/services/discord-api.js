@@ -63,9 +63,9 @@ export function createDiscordApi({ token, guildId, fetchImpl = fetch }) {
       );
     },
 
-    async sendChannelMessage(channelId, content, allowedUserId) {
+    async sendChannelMessage(channelId, message, allowedUserId) {
       return request("POST", `/channels/${channelId}/messages`, {
-        content,
+        ...message,
         allowed_mentions: {
           parse: [],
           users: allowedUserId ? [allowedUserId] : [],
@@ -77,20 +77,20 @@ export function createDiscordApi({ token, guildId, fetchImpl = fetch }) {
      * Sends a DM. Returns { sent: false } when the user blocks DMs.
      * Throws with `uncertain = true` when the message may have been accepted.
      */
-    async sendDM(userId, content) {
+    async sendDM(userId, message) {
       try {
         const channel = await request("POST", "/users/@me/channels", {
           recipient_id: userId,
         });
 
         try {
-          const message = await request(
+          const sent = await request(
             "POST",
             `/channels/${channel.id}/messages`,
-            { content, allowed_mentions: { parse: [] } }
+            { ...message, allowed_mentions: { parse: [] } }
           );
 
-          return { sent: true, messageId: message.id };
+          return { sent: true, messageId: sent.id };
         } catch (error) {
           const rejected =
             error instanceof DiscordApiError && error.status < 500;
