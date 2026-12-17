@@ -42,6 +42,8 @@ beforeEach(() => {
     orders: [{
       id: "o1",
       order_reference: "KT-20261217-AAAAAAAA",
+      access_key: "key-1",
+      payment: { reviewer_note: "Too <dark>" },
       customer_id: "c1",
       product_id: "p1",
       product_name_snapshot: "Skill V1",
@@ -136,7 +138,7 @@ test("closed DMs still count as delivered, with a note", async () => {
   context.discord.sendDM = async () => ({ sent: false });
   await run();
   assert.equal(delivery.status, "sent");
-  assert.match(delivery.last_error, /does not accept DMs/);
+  assert.match(delivery.last_error, /does not accept Discord/);
 });
 
 test("a rejected DM is retried, an uncertain one is not", async () => {
@@ -178,7 +180,7 @@ test("email has the product name, invite link and named ZIP", async () => {
   assert.equal(emails.length, 1);
   assert.match(emails[0].subject, /Skill V1/);
   assert.match(emails[0].html, /discord\.gg\/abc/);
-  assert.match(emails[0].text, /https:\/\/shop\.ph\/order/);
+  assert.match(emails[0].text, /https:\/\/shop\.ph\/order#ref=KT-20261217-AAAAAAAA&key=key-1/);
   assert.match(emails[0].messageId, /@shop\.ph>$/);
   assert.equal(context.supabase.signed[0].options.download, "Skill-V1.zip");
 });
@@ -294,4 +296,35 @@ test("the product picture is sent inside the email, or left out", async (t) => {
   assert.equal(delivery.status, "sent");
   assert.ok(!emails[1].html.includes("<img"));
   assert.deepEqual(emails[1].attachments, []);
+});
+
+test("asking for a new receipt sends the reason and a link to that order", async () => {
+  tables.orders[0].status = "pending_review";
+
+  delivery.channel = "email_receipt_needed";
+  delivery.recipient = "buyer@example.com";
+  await run();
+  assert.equal(delivery.status, "sent");
+  assert.match(emails[0].subject, /new receipt/);
+  assert.match(emails[0].html, /Too &lt;dark&gt;/);
+  assert.match(emails[0].html, /order#ref=KT-20261217-AAAAAAAA&amp;key=key-1/);
+
+  Object.assign(delivery, {
+    channel: "discord_receipt_needed",
+    status: "processing",
+    recipient: USER,
+    provider_message_id: null,
+  });
+  await run();
+  assert.equal(delivery.status, "sent");
+  // A notice must never hand out the product role.
+  assert.deepEqual(calls.map(([name]) => name), ["dm"]);
+  assert.match(JSON.stringify(calls[0][2]), /key=key-1/);
+});
+
+test("the order confirmation does not show an old review note", async () => {
+  delivery.channel = "email_received";
+  await run();
+  assert.equal(delivery.status, "sent");
+  assert.ok(!emails[0].html.includes("Reason"));
 });

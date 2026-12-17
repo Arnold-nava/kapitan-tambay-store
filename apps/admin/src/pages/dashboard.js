@@ -15,8 +15,8 @@ const RECEIPT_LINK_MS = 4 * 60 * 1000;
 
 const REVIEW_DONE = {
   verified: "Payment verified. The order is queued for delivery.",
-  rejected: "Order rejected.",
-  resubmission_requested: "New receipt requested. Please message the customer.",
+  rejected: "Order rejected. The customer is being notified.",
+  resubmission_requested: "New receipt requested. The customer is being notified.",
 };
 
 function waitingReceipts(orders) {

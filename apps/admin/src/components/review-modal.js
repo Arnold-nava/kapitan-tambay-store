@@ -125,7 +125,7 @@ export function renderReviewModal(order) {
                 class="review-note-label"
                 for="review-note"
               >
-                Note <span>(optional; the customer sees it if you reject or ask for a new receipt)</span>
+                Note <span>(optional; sent to the customer if you reject or ask for a new receipt)</span>
               </label>
 
               <textarea
@@ -172,7 +172,7 @@ export function renderReviewModal(order) {
               <p class="receipt-missing">
                 ${
                   waitingForReceipt
-                    ? "Waiting for the customer to upload a new receipt on their order page (/order). They are not notified automatically, so please message them."
+                    ? "Waiting for the customer to upload a new receipt on their order page (/order). They were sent a link to it."
                     : "This order has already been reviewed. No further action is available."
                 }
               </p>

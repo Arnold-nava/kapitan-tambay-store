@@ -1,4 +1,5 @@
 
+import { showOrderBar } from "./features/order/order-bar.js";
 import { toast } from "./toast.js";
 
 const pathname = window.location.pathname.replace(/\/+$/, "") || "/";
@@ -27,6 +28,7 @@ async function loadPage() {
   }
 
   document.documentElement.classList.remove("other-page");
+  showOrderBar();
   await import("./features/storefront/storefront-flow.js");
   await import("./features/storefront/storefront-page.js");
 }

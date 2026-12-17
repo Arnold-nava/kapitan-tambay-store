@@ -66,10 +66,11 @@ async function listOrders(admin: any, discordId: string) {
   }));
 }
 
-/** Returns the order only to its buyer: matching email or Discord account. */
+/** Returns the order only to its buyer: matching key, email or Discord account. */
 async function findOrder(
   admin: any,
   email: string,
+  key: string,
   discordId: string | null,
   reference: string
 ) {
@@ -78,6 +79,7 @@ async function findOrder(
     .select(`
       id,
       order_reference,
+      access_key,
       product_name_snapshot,
       amount_due,
       currency,
@@ -100,7 +102,9 @@ async function findOrder(
   const emailMatches = Boolean(email) && customerEmail === email;
   const discordMatches = Boolean(discordId) && data.discord_user_id === discordId;
 
-  return emailMatches || discordMatches ? data : null;
+  const keyMatches = Boolean(key) && data.access_key === key;
+
+  return keyMatches || emailMatches || discordMatches ? data : null;
 }
 
 async function describeOrder(admin: any, order: any) {
@@ -123,6 +127,7 @@ async function describeOrder(admin: any, order: any) {
 
   return {
     order_reference: order.order_reference,
+    order_key: order.access_key,
     product_name: order.product_name_snapshot,
     amount: order.amount_due,
     currency: order.currency,
@@ -135,7 +140,9 @@ async function describeOrder(admin: any, order: any) {
     download_url: downloadUrl,
     discord_invite_url: Deno.env.get("DISCORD_INVITE_URL") || null,
     // Internal error text stays private; customers only need the state.
-    deliveries: (order.deliveries ?? []).map((delivery: any) => ({
+    deliveries: (order.deliveries ?? [])
+      .filter((delivery: any) => ["email", "discord"].includes(delivery.channel))
+      .map((delivery: any) => ({
       channel: delivery.channel,
       state:
         delivery.status === "pending" &&
@@ -185,15 +192,16 @@ Deno.serve(async (req: Request) => {
     }
 
     const email = String(form.get("email") ?? "").trim().toLowerCase();
+    const key = String(form.get("order_key") ?? "").trim();
     const reference = String(form.get("order_reference") ?? "")
       .trim()
       .toUpperCase();
 
-    if ((!email && !discordId) || !/^KT-\d{8}-[0-9A-F]{8}$/.test(reference)) {
+    if ((!email && !key && !discordId) || !/^KT-\d{8}-[0-9A-F]{8}$/.test(reference)) {
       return json({ error: NOT_FOUND }, 404);
     }
 
-    const order = await findOrder(admin, email, discordId, reference);
+    const order = await findOrder(admin, email, key, discordId, reference);
     if (!order) return json({ error: NOT_FOUND }, 404);
 
     const receipt = form.get("receipt");
@@ -251,7 +259,7 @@ Deno.serve(async (req: Request) => {
 
     const updated = await describeOrder(
       admin,
-      await findOrder(admin, email, discordId, reference)
+      await findOrder(admin, email, key, discordId, reference)
     );
     notifyReceipt("New receipt for an existing order", {
       ...updated,

@@ -220,6 +220,61 @@ Deno.serve(async (req: Request) => {
       return json({ error: "This product is unavailable." }, 404);
     }
 
+    // The browser makes the key before sending, so a retry after a lost
+    // connection or a reload returns the first order.
+    const orderKey = String(form.get("order_key") ?? "");
+    const hasKey =
+      /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/.test(orderKey);
+
+    if (hasKey) {
+      const { data: saved, error: savedError } = await admin
+        .from("orders")
+        .select("order_reference")
+        .eq("access_key", orderKey)
+        .maybeSingle();
+
+      if (savedError) throw savedError;
+
+      if (saved) {
+        return json({
+          success: true,
+          order_reference: saved.order_reference,
+          order_key: orderKey,
+        });
+      }
+    }
+
+    // Only for a verified Discord account. Saying this for a typed email
+    // would reveal who is a customer.
+    if (discordUserId) {
+      const { data: open, error: openError } = await admin
+        .from("orders")
+        .select("order_reference, access_key, payment:payments(status)")
+        .eq("discord_user_id", discordUserId)
+        .eq("product_id", product.id)
+        .eq("status", "pending_review")
+        .order("created_at", { ascending: false })
+        .limit(1)
+        .maybeSingle();
+
+      if (openError) throw openError;
+
+      if (open) {
+        const payment: any = [open.payment].flat()[0];
+
+        return json({
+          error: "You already have an open order for this product.",
+          open_order: {
+            order_reference: open.order_reference,
+            order_key: open.access_key,
+            status: payment?.status === "resubmission_requested"
+              ? "receipt_needed"
+              : "pending_review",
+          },
+        }, 409);
+      }
+    }
+
     // Find the customer by checkout email.
     const { data: existingCustomer, error: customerLookupError } =
       await admin
@@ -259,6 +314,7 @@ Deno.serve(async (req: Request) => {
     const { data: order, error: orderError } = await admin
       .from("orders")
       .insert({
+        ...(hasKey && { access_key: orderKey }),
         order_reference: orderReference,
         customer_id: customerId,
         product_id: product.id,
@@ -275,7 +331,7 @@ Deno.serve(async (req: Request) => {
         privacy_version: PRIVACY_VERSION,
         accepted_at: now.toISOString(),
       })
-      .select("id")
+      .select("id, access_key")
       .single();
 
     if (orderError) throw orderError;
@@ -341,6 +397,7 @@ Deno.serve(async (req: Request) => {
     return json({
       success: true,
       order_reference: orderReference,
+      order_key: order.access_key,
       status: "pending_review",
       message: "Your order was submitted. Keep your order reference while payment is reviewed.",
     }, 201);
