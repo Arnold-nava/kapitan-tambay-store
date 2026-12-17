@@ -24,43 +24,40 @@ export function renderOrderTable(orders = []) {
             <th></th>
           </tr>
         </thead>
-
         <tbody>
           ${orders.map((order) => {
-            const customer = order.customers || {};
-            const payment = order.payments || {};
-            const product = order.products || {};
-
-            const reference = escapeHTML(order.order_reference || "—");
-            const email = escapeHTML(customer.email || order.customer_email || "—");
-            const productName = escapeHTML(product.name || order.product_name || "—");
-            const amount = formatAmount(payment.amount ?? order.total_amount);
-            const status = escapeHTML(order.status || "unknown");
-            const date = formatDate(order.created_at);
+            const customer = getRelatedRecord(order.customer);
+            const status = String(order.status || "unknown");
 
             return `
               <tr>
                 <td>
-                  <strong>${reference}</strong>
+                  <strong>${escapeHTML(order.order_reference || "—")}</strong>
                 </td>
                 <td>
-                  <span class="table-primary">${email}</span>
-                </td>
-                <td>${productName}</td>
-                <td>${amount}</td>
-                <td>
-                  <span class="status-badge status-${statusClass(status)}">
-                    ${status.replaceAll("_", " ")}
+                  <span class="table-primary">
+                    ${escapeHTML(customer.email || "—")}
                   </span>
                 </td>
-                <td>${date}</td>
+                <td>
+                  ${escapeHTML(order.product_name_snapshot || "—")}
+                </td>
+                <td>
+                  ${formatAmount(order.amount_due, order.currency)}
+                </td>
+                <td>
+                  <span class="status-badge status-${statusClass(status)}">
+                    ${escapeHTML(status.replaceAll("_", " "))}
+                  </span>
+                </td>
+                <td>${formatDate(order.created_at)}</td>
                 <td>
                   <button
                     class="table-action"
                     type="button"
-                    data-review-order="${escapeHTML(order.id)}"
+                    data-review-order="${escapeHTML(order.id || "")}"
                   >
-                    Review
+                    ${status === "pending_review" ? "Review" : "View"}
                   </button>
                 </td>
               </tr>
@@ -72,55 +69,70 @@ export function renderOrderTable(orders = []) {
   `;
 }
 
-function escapeHTML(value) {
-  return String(value).replace(/[&<>"']/g, (character) => {
-    const entities = {
-      "&": "&amp;",
-      "<": "&lt;",
-      ">": "&gt;",
-      '"': "&quot;",
-      "'": "&#039;",
-    };
-
-    return entities[character];
-  });
+function getRelatedRecord(value) {
+  if (Array.isArray(value)) return value[0] || {};
+  return value && typeof value === "object" ? value : {};
 }
 
-function formatAmount(value) {
+function escapeHTML(value) {
+  return String(value).replace(/[&<>"']/g, (character) => ({
+    "&": "&amp;",
+    "<": "&lt;",
+    ">": "&gt;",
+    '"': "&quot;",
+    "'": "&#039;",
+  })[character]);
+}
+
+function formatAmount(value, currency = "PHP") {
   const amount = Number(value);
 
   if (!Number.isFinite(amount)) return "—";
 
-  return new Intl.NumberFormat("en-PH", {
-    style: "currency",
-    currency: "PHP",
-  }).format(amount);
+  const currencyCode = /^[A-Z]{3}$/.test(String(currency))
+    ? String(currency)
+    : "PHP";
+
+  try {
+    return new Intl.NumberFormat("en-PH", {
+      style: "currency",
+      currency: currencyCode,
+    }).format(amount);
+  } catch {
+    return `${currencyCode} ${amount.toLocaleString("en-PH", {
+      minimumFractionDigits: 2,
+      maximumFractionDigits: 2,
+    })}`;
+  }
 }
 
 function formatDate(value) {
   if (!value) return "—";
 
   const date = new Date(value);
-
   if (Number.isNaN(date.getTime())) return "—";
 
-  return date.toLocaleDateString("en-PH", {
+  return date.toLocaleString("en-PH", {
     year: "numeric",
     month: "short",
     day: "numeric",
+    hour: "numeric",
+    minute: "2-digit",
   });
 }
 
 function statusClass(status) {
-  if (status.includes("verified") || status.includes("completed")) {
+  if (["approved", "verified", "completed"].includes(status)) {
     return "success";
   }
 
-  if (status.includes("rejected") || status.includes("cancelled")) {
+  if (["rejected", "cancelled"].includes(status)) {
     return "danger";
   }
 
-  if (status.includes("pending")) {
+  if (
+    ["pending", "pending_review", "resubmission_requested"].includes(status)
+  ) {
     return "warning";
   }
 
