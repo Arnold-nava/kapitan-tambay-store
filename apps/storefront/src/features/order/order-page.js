@@ -1,15 +1,37 @@
 import "../../styles/storefront.css";
 import "../../styles/checkout.css";
 import "../../styles/order.css";
+import { createClient } from "@supabase/supabase-js";
 import { toast } from "../../toast.js";
-import { getRecentOrders, rememberOrder } from "./recent-orders.js";
+import {
+  getCurrentOrder,
+  getRecentOrders,
+  rememberOrder,
+  setCurrentOrder,
+} from "./recent-orders.js";
 
 const SUPABASE_URL = import.meta.env.VITE_SUPABASE_URL;
 const SUPABASE_KEY = import.meta.env.VITE_SUPABASE_ANON_KEY;
 
+const supabase = SUPABASE_URL && SUPABASE_KEY
+  ? createClient(SUPABASE_URL, SUPABASE_KEY, {
+      auth: {
+        persistSession: true,
+        autoRefreshToken: true,
+        detectSessionInUrl: true,
+        flowType: "pkce",
+      },
+    })
+  : null;
+
 const $ = (selector) => document.querySelector(selector);
 
+// shortcut: asks every 15 seconds, switch to Supabase Realtime if that is too slow.
+const LIVE_INTERVAL_MS = 15_000;
+
 let credentials = null;
+let shownOrder = null;
+let requestNumber = 0;
 
 const STATUS = {
   pending_review: {
@@ -81,7 +103,7 @@ function money(amount, currency) {
 function renderPage() {
   const recent = getRecentOrders();
 
-  document.title = "Track your order | KAPITAN TAMBAY";
+  document.title = "Your orders | KAPITAN TAMBAY";
   document.body.innerHTML = `
     <div class="kt-checkout-page">
       <header class="kt-checkout-header">
@@ -93,12 +115,18 @@ function renderPage() {
       </header>
 
       <main class="kt-checkout-main kt-order-main">
-        <h1>Track your order</h1>
+        <h1>Your orders</h1>
         <p class="kt-order-intro">
           Check your payment status, download your product, or send a new receipt.
         </p>
 
+        <section class="kt-form-card kt-order-history" id="order-history" aria-live="polite">
+          <div class="skeleton skeleton-title"></div>
+          <div class="skeleton skeleton-line"></div>
+        </section>
+
         <section class="kt-form-card">
+          <h2 class="kt-order-form-title">Find an order by reference</h2>
           <form id="order-form" class="kt-form-section">
             <label for="order-reference">Order reference</label>
             <input
@@ -127,7 +155,7 @@ function renderPage() {
             <button class="kt-submit-button" type="submit">Find my order</button>
           </form>
 
-          ${recent.length > 1 ? `
+          ${recent.length ? `
             <div class="kt-recent">
               <h2>Recent orders on this device</h2>
               <ul>
@@ -160,9 +188,160 @@ function renderPage() {
     $("#order-reference").value = button.dataset.reference;
     $("#order-email").focus();
   });
+
+  $("#order-history").addEventListener("click", (event) => {
+    const order = event.target.closest("[data-order]");
+    if (order) openFromHistory(order);
+    if (event.target.closest("[data-connect]")) connectDiscord(event.target);
+  });
+}
+
+async function getDiscordSession() {
+  const { data } = (await supabase?.auth.getSession()) || {};
+  const user = data?.session?.user;
+
+  return user?.identities?.some((item) => item.provider === "discord")
+    ? data.session
+    : null;
+}
+
+async function connectDiscord(button) {
+  button.disabled = true;
+
+  const { error } = await supabase.auth.signInWithOAuth({
+    provider: "discord",
+    options: {
+      redirectTo: `${window.location.origin}/order`,
+      scopes: "identify",
+    },
+  });
+
+  if (error) {
+    console.error("Discord OAuth failed:", error);
+    toast("Could not connect Discord. Please try again.");
+    button.disabled = false;
+  }
+}
+
+async function showHistory() {
+  const history = $("#order-history");
+
+  if (!(await getDiscordSession())) {
+    history.innerHTML = `
+      <h2>Order history</h2>
+      <p>Connect the Discord account you used at checkout to see all your orders and references.</p>
+      <button class="kt-order-discord" type="button" data-connect>Continue with Discord</button>`;
+    return;
+  }
+
+  try {
+    const form = new FormData();
+    form.set("list", "true");
+    const { orders } = await callOrderStatus(form);
+
+    history.innerHTML = `
+      <h2>Order history</h2>
+      ${orders.length ? `
+        <ul>
+          ${orders.map((order) => `
+            <li>
+              <button type="button" data-order="${escapeHTML(order.order_reference)}">
+                <span>
+                  <strong>${escapeHTML(order.product_name)}</strong>
+                  <small>${escapeHTML(order.order_reference)} · ${new Date(order.created_at).toLocaleDateString("en-PH", { dateStyle: "medium" })}</small>
+                </span>
+                <span class="kt-order-state" data-tone="${STATUS[order.status]?.tone || "waiting"}">${escapeHTML(STATUS[order.status]?.title || order.status)}</span>
+              </button>
+            </li>`).join("")}
+        </ul>` : `
+        <p>No orders are linked to this Discord account. If you checked out without Discord, use your reference and email below.</p>`}`;
+  } catch (error) {
+    history.innerHTML = `
+      <h2>Order history</h2>
+      <p role="alert">${escapeHTML(error.message)}</p>`;
+  }
+}
+
+async function openOrder(reference) {
+  const form = new FormData();
+  form.set("order_reference", reference);
+
+  shownOrder = null;
+  const request = ++requestNumber;
+  const { order } = await callOrderStatus(form);
+  if (request !== requestNumber) return;
+
+  // The Discord session proves ownership, so no email is needed.
+  credentials = { email: "", order_reference: order.order_reference };
+  setCurrentOrder(credentials);
+  renderOrder(order);
+}
+
+async function openFromHistory(button) {
+  button.disabled = true;
+  button.setAttribute("aria-busy", "true");
+
+  try {
+    await openOrder(button.dataset.order);
+    $("#order-result").scrollIntoView({ block: "start" });
+  } catch (error) {
+    toast(error.message);
+  } finally {
+    button.disabled = false;
+    button.removeAttribute("aria-busy");
+  }
+}
+
+/** Download links differ on every request, so they do not count as a change. */
+function fingerprint(order) {
+  return JSON.stringify({ ...order, download_url: Boolean(order.download_url) });
+}
+
+function canStillChange(order) {
+  if (["rejected", "cancelled"].includes(order.status)) return false;
+
+  return (
+    order.status !== "approved" ||
+    order.deliveries.some(({ state }) =>
+      ["pending", "processing", "waiting_for_join"].includes(state)
+    )
+  );
+}
+
+async function updateLive() {
+  if (document.hidden || !shownOrder || !canStillChange(shownOrder)) return;
+
+  const form = new FormData();
+  form.set("email", credentials.email);
+  form.set("order_reference", credentials.order_reference);
+
+  const request = ++requestNumber;
+
+  try {
+    const { order } = await callOrderStatus(form);
+
+    // The customer looked up another order or sent a receipt meanwhile.
+    if (request !== requestNumber) return;
+    if (fingerprint(order) === fingerprint(shownOrder)) return;
+
+    if (order.status !== shownOrder.status) {
+      toast(
+        STATUS[order.status]?.title || "Your order was updated.",
+        STATUS[order.status]?.tone === "action" ? "error" : "success"
+      );
+    }
+
+    renderOrder(order);
+    showHistory();
+  } catch (error) {
+    // The next check tries again.
+    console.error("Live order update failed:", error);
+  }
 }
 
 function renderOrder(order) {
+  shownOrder = order;
+
   const status = STATUS[order.status] || {
     title: order.status,
     text: "",
@@ -176,6 +355,8 @@ function renderOrder(order) {
       <p class="kt-order-state" data-tone="${status.tone}">${escapeHTML(status.title)}</p>
       <h2>${escapeHTML(order.product_name)}</h2>
       <p>${escapeHTML(status.text)}</p>
+      ${canStillChange(order) ? `
+        <p class="kt-field-help">This page updates by itself. You can leave it open.</p>` : ""}
 
       ${order.review_note ? `
         <p class="kt-order-note"><strong>Note from the store:</strong> ${escapeHTML(order.review_note)}</p>` : ""}
@@ -219,6 +400,8 @@ function renderOrder(order) {
 }
 
 async function callOrderStatus(formData) {
+  const session = await getDiscordSession();
+
   if (!SUPABASE_URL || !SUPABASE_KEY) {
     throw new Error("Store configuration is missing.");
   }
@@ -228,7 +411,10 @@ async function callOrderStatus(formData) {
   try {
     response = await fetch(`${SUPABASE_URL}/functions/v1/order-status`, {
       method: "POST",
-      headers: { apikey: SUPABASE_KEY },
+      headers: {
+        apikey: SUPABASE_KEY,
+        ...(session && { Authorization: `Bearer ${session.access_token}` }),
+      },
       body: formData,
     });
   } catch {
@@ -237,11 +423,11 @@ async function callOrderStatus(formData) {
 
   const result = await response.json().catch(() => ({}));
 
-  if (!response.ok || !result.order) {
+  if (!response.ok || !(result.order || result.orders)) {
     throw new Error(result.error || "We could not load your order. Please try again.");
   }
 
-  return result.order;
+  return result;
 }
 
 async function runForm(event, errorElement, busyLabel, action) {
@@ -266,6 +452,9 @@ async function runForm(event, errorElement, busyLabel, action) {
 
 function lookUpOrder(event) {
   return runForm(event, $("#order-error"), "Finding your order...", async (form) => {
+    shownOrder = null;
+    requestNumber += 1;
+
     const result = $("#order-result");
     result.innerHTML = `
       <div class="kt-form-card kt-order-result" role="status" aria-label="Finding your order">
@@ -277,7 +466,7 @@ function lookUpOrder(event) {
     let order;
 
     try {
-      order = await callOrderStatus(form);
+      ({ order } = await callOrderStatus(form));
     } catch (error) {
       result.innerHTML = "";
       throw error;
@@ -289,6 +478,7 @@ function lookUpOrder(event) {
     };
 
     rememberOrder(order.order_reference, order.product_name);
+    setCurrentOrder(credentials);
     renderOrder(order);
   });
 }
@@ -302,9 +492,31 @@ function sendReceipt(event) {
     form.set("email", credentials.email);
     form.set("order_reference", credentials.order_reference);
 
-    renderOrder(await callOrderStatus(form));
+    requestNumber += 1;
+    const { order } = await callOrderStatus(form);
+    requestNumber += 1;
+    renderOrder(order);
+    showHistory();
     toast("Receipt sent. We will check it soon.", "success");
   });
 }
 
 renderPage();
+
+// Coming from checkout or reloading the page: show the order straight away.
+const current = getCurrentOrder();
+
+if (current && !current.email) {
+  openOrder(current.order_reference).catch((error) => {
+    // Signed out of Discord since then. The page still works without it.
+    console.error("Could not reopen the order:", error);
+  });
+} else if (current) {
+  $("#order-reference").value = current.order_reference;
+  $("#order-email").value = current.email;
+  $("#order-form").requestSubmit();
+}
+
+showHistory();
+setInterval(updateLive, LIVE_INTERVAL_MS);
+document.addEventListener("visibilitychange", updateLive);

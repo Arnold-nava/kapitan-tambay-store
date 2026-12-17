@@ -16,6 +16,14 @@ supabase functions deploy submit-order order-status admin-orders admin-insights
 supabase secrets set DISCORD_INVITE_URL=https://discord.gg/YOUR_INVITE
 ```
 
+### Order alerts on Discord
+
+In a private channel, open **Edit Channel > Integrations > Webhooks**, create a webhook and copy its URL. Add it in the Supabase dashboard under **Edge Functions > Secrets** as `DISCORD_ORDER_WEBHOOK_URL`. Treat it like a password: anyone who has it can post in that channel. Then set the admin address used in the alert links:
+
+```powershell
+supabase secrets set ADMIN_URL=https://YOUR-ADMIN-SITE
+```
+
 Then deploy the storefront and admin sites.
 
 ## 2. Discord bot

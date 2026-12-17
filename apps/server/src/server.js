@@ -25,12 +25,22 @@ const [
   import("./config.js"),
 ]);
 
-const port = Number(process.env.PORT || 3000);
+const port = Number(process.env.PORT || 3900);
 
 const stopDeliveryWorker = startDeliveryWorker();
 
 const server = app.listen(port, () => {
   console.log(`KAPITAN TAMBAY API listening on port ${port}`);
+});
+
+server.on("error", (error) => {
+  console.error(
+    error.code === "EADDRINUSE"
+      ? `Port ${port} is already in use, so the delivery server did not start. Stop the other copy, or change PORT in .env.`
+      : `The delivery server did not start: ${error.message}`
+  );
+  process.exitCode = 1;
+  void shutdown();
 });
 
 let shuttingDown = false;
@@ -44,7 +54,7 @@ async function shutdown() {
 
   server.close();
   await stopDeliveryWorker();
-  process.exit(0);
+  process.exit();
 }
 
 process.on("SIGINT", shutdown);

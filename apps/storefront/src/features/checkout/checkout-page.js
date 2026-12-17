@@ -2,7 +2,7 @@ import "../../styles/storefront.css";
 import "../../styles/checkout.css";
 import { createClient } from "@supabase/supabase-js";
 import { toast } from "../../toast.js";
-import { rememberOrder } from "../order/recent-orders.js";
+import { rememberOrder, setCurrentOrder } from "../order/recent-orders.js";
 
 const $ = (selector, root = document) => root.querySelector(selector);
 
@@ -1054,6 +1054,10 @@ async function submitOrder(form) {
     }
 
     rememberOrder(result.order_reference, product.name);
+    setCurrentOrder({
+      email: formData.get("email"),
+      order_reference: result.order_reference
+    });
     showSuccess(result.order_reference);
   } catch (error) {
     console.error("Checkout submission failed:", error);

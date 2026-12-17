@@ -1,5 +1,6 @@
 
 import { createClient } from "npm:@supabase/supabase-js@2.95.0";
+import { notifyReceipt } from "../_shared/notify.ts";
 
 const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
@@ -325,6 +326,13 @@ Deno.serve(async (req: Request) => {
         receipt_uploaded: true,
         discord_connected: Boolean(discordUserId),
       },
+    });
+
+    notifyReceipt("New order", {
+      order_reference: orderReference,
+      product_name: product.name,
+      amount: product.discount_price ?? product.price,
+      currency: product.currency,
     });
 
     return json({

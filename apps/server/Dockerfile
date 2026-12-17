@@ -14,5 +14,5 @@ RUN npm ci --omit=dev --workspace @kapitan-tambay/server
 COPY apps/server/src apps/server/src
 
 USER node
-EXPOSE 3000
+EXPOSE 3900
 CMD ["node", "apps/server/src/server.js"]
