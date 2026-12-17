@@ -28,10 +28,10 @@ The bot and the Supabase Discord login must use the same Discord application, an
 
 ### Order alerts on Discord
 
-In a private channel, open **Edit Channel > Integrations > Webhooks**, create a webhook and copy its URL. Add it in the Supabase dashboard under **Edge Functions > Secrets** as `DISCORD_ORDER_WEBHOOK_URL`. Treat it like a password: anyone who has it can post in that channel. Then set the admin address used in the alert links:
+In a private channel, open **Edit Channel > Integrations > Webhooks**, create a webhook and copy its URL. Add it in the Supabase dashboard under **Edge Functions > Secrets** as `DISCORD_ORDER_WEBHOOK_URL`. Treat it like a password: anyone who has it can post in that channel. Then set the admin and store addresses used in the alert:
 
 ```powershell
-supabase secrets set ADMIN_URL=https://YOUR-ADMIN-SITE
+supabase secrets set ADMIN_URL=https://YOUR-ADMIN-SITE STORE_URL=https://YOUR-STORE-SITE
 ```
 
 Then deploy the storefront and admin sites.
