@@ -17,6 +17,16 @@ export function notifyReceipt(title: string, order: {
   const adminUrl = Deno.env.get("ADMIN_URL");
   const orderUrl = adminUrl && `${adminUrl}/?order=${order.order_reference}`;
   const logo = adminUrl && `${adminUrl}/logo.png`;
+  const storeUrl = Deno.env.get("STORE_URL");
+  // Discord does not load the multi-megabyte originals. The store serves a small copy.
+  const picture = storeUrl && order.card_image_path &&
+    `${storeUrl}/_vercel/image?url=${
+      encodeURIComponent(
+        `${Deno.env.get("SUPABASE_URL")}/storage/v1/object/public/product-images/${
+          encodeURI(order.card_image_path)
+        }`,
+      )
+    }&w=640&q=75`;
   const amount = new Intl.NumberFormat("en-PH", {
     style: "currency",
     currency: order.currency || "PHP",
@@ -34,13 +44,7 @@ export function notifyReceipt(title: string, order: {
         orderUrl ? `[Check the receipt](${orderUrl})` : "Open the admin to check the receipt."
       }`,
       color: 0xf47721,
-      thumbnail: order.card_image_path
-        ? {
-          url: `${Deno.env.get("SUPABASE_URL")}/storage/v1/object/public/product-images/${
-            encodeURI(order.card_image_path)
-          }`,
-        }
-        : undefined,
+      thumbnail: picture ? { url: picture } : undefined,
       fields: [
         ["Paid with", order.payment_method],
         ["Discord", order.discord_username],
