@@ -3,6 +3,7 @@ import "../../styles/storefront.css";
 import "../../styles/catalog.css";
 import { createClient } from "@supabase/supabase-js";
 import { toast } from "../../toast.js";
+import { connectDiscord, joinServerAfterConnect } from "../discord/connect.js";
 
 const $ = (selector, root = document) => root.querySelector(selector);
 const $$ = (selector, root = document) => [...root.querySelectorAll(selector)];
@@ -232,7 +233,7 @@ function renderPurchaseDiscordState() {
     button.disabled = false;
     button.innerHTML = `${discordLogo()} Continue with Discord`;
 
-    status.textContent = "Connect your Discord account.";
+    status.textContent = "Connecting adds you to our Discord server.";
     status.classList.remove("is-connected");
   }
 }
@@ -282,6 +283,7 @@ async function initializeDiscordAuth() {
   }
 
   discordSession = data?.session || null;
+  joinServerAfterConnect(discordSession);
 
   renderDiscordConnectionState();
 
@@ -313,13 +315,7 @@ async function startDiscordSignIn(button, status) {
     status.textContent = "Opening Discord authorization...";
   }
 
-  const { error } = await supabaseAuth.auth.signInWithOAuth({
-    provider: "discord",
-    options: {
-      redirectTo: window.location.href,
-      scopes: "identify"
-    }
-  });
+  const { error } = await connectDiscord(supabaseAuth, window.location.href);
 
   if (error) {
     console.error("Discord OAuth error:", error);

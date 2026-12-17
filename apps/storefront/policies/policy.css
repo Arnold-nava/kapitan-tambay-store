@@ -63,8 +63,8 @@ a {
   display: grid;
   place-items: center;
   border-radius: 10px;
-  background: var(--policy-orange);
-  color: #111827;
+  background: url("/images/logo.png") center / cover;
+  color: transparent;
   font-size: 13px;
 }
 

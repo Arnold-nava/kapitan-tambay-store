@@ -68,8 +68,8 @@ button {
   place-items: center;
   flex-shrink: 0;
   border-radius: 10px;
-  background: var(--admin-orange);
-  color: #fff;
+  background: url("/logo.png") center / cover;
+  color: transparent;
   font-size: 14px;
   font-weight: 850;
 }

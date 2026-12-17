@@ -16,6 +16,16 @@ supabase functions deploy submit-order order-status admin-orders admin-insights
 supabase secrets set DISCORD_INVITE_URL=https://discord.gg/YOUR_INVITE
 ```
 
+### Adding customers to the server
+
+When customers connect Discord, the `discord-join` function adds them to the server. It needs `DISCORD_BOT_TOKEN` and `DISCORD_GUILD_ID` in the Supabase secrets, with the same values as the server environment. From PowerShell in the project folder:
+
+```powershell
+npx supabase secrets set --yes ((Select-String '^DISCORD_(BOT_TOKEN|GUILD_ID)=' .env).Line -replace '["'']','')
+```
+
+The bot and the Supabase Discord login must use the same Discord application, and the bot needs the **Create Invite** permission.
+
 ### Order alerts on Discord
 
 In a private channel, open **Edit Channel > Integrations > Webhooks**, create a webhook and copy its URL. Add it in the Supabase dashboard under **Edge Functions > Secrets** as `DISCORD_ORDER_WEBHOOK_URL`. Treat it like a password: anyone who has it can post in that channel. Then set the admin address used in the alert links:

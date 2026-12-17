@@ -209,7 +209,7 @@ Deno.serve(async (req: Request) => {
     // Verify the product and price from the database.
     const { data: product, error: productError } = await admin
       .from("products")
-      .select("id, slug, name, price, discount_price, currency, is_active")
+      .select("id, slug, name, price, discount_price, currency, is_active, card_image_path")
       .eq("slug", productSlug)
       .eq("is_active", true)
       .maybeSingle();
@@ -335,6 +335,7 @@ Deno.serve(async (req: Request) => {
       currency: product.currency,
       payment_method: paymentSnapshot.name,
       discord_username: discordUsername,
+      card_image_path: product.card_image_path,
     });
 
     return json({

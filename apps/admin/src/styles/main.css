@@ -57,8 +57,8 @@ button {
   place-items: center;
   border: 1px solid #fb923c;
   border-radius: 10px;
-  background: #f97316;
-  color: white;
+  background: url("/logo.png") center / cover;
+  color: transparent;
   font-size: 15px;
   font-weight: 800;
 }

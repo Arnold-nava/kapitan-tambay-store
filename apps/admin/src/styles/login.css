@@ -44,8 +44,8 @@
   place-items: center;
   flex-shrink: 0;
   border-radius: 10px;
-  background: var(--login-orange);
-  color: white;
+  background: url("/logo.png") center / cover;
+  color: transparent;
   font-size: 16px;
   font-weight: 800;
 }

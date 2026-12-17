@@ -9,48 +9,77 @@ export function notifyReceipt(title: string, order: {
   currency: string;
   payment_method?: string;
   discord_username?: string | null;
+  card_image_path?: string | null;
 }) {
   const webhookUrl = Deno.env.get("DISCORD_ORDER_WEBHOOK_URL");
   if (!webhookUrl) return;
 
   const adminUrl = Deno.env.get("ADMIN_URL");
+  const orderUrl = adminUrl && `${adminUrl}/?order=${order.order_reference}`;
+  const logo = adminUrl && `${adminUrl}/logo.png`;
+  const amount = new Intl.NumberFormat("en-PH", {
+    style: "currency",
+    currency: order.currency || "PHP",
+  }).format(Number(order.amount));
 
-  const request = fetch(webhookUrl, {
-    method: "POST",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({
-      username: "Kapitan Tambay Orders",
-      // No email here: anyone in the Discord channel can read this.
-      embeds: [{
-        title,
-        url: adminUrl ? `${adminUrl}/?order=${order.order_reference}` : undefined,
-        description: adminUrl
-          ? `A receipt is waiting for your review.\n### [Review this order](${adminUrl}/?order=${order.order_reference})`
-          : "A receipt is waiting. Open the admin to review it.",
-        color: 0xf47721,
-        fields: [
-          { name: "Product", value: order.product_name, inline: true },
-          { name: "Amount", value: `${order.currency} ${Number(order.amount).toFixed(2)}`, inline: true },
-          ...(order.payment_method
-            ? [{ name: "Paid with", value: order.payment_method, inline: true }]
-            : []),
-          ...(order.discord_username
-            ? [{ name: "Discord", value: order.discord_username, inline: true }]
-            : []),
-          { name: "Order reference", value: `\`${order.order_reference}\``, inline: true },
-        ],
-        footer: { text: "Kapitan Tambay" },
-        timestamp: new Date().toISOString(),
-      }],
-      allowed_mentions: { parse: [] },
-    }),
-    signal: AbortSignal.timeout(10_000),
-  })
-    .then((response) => {
+  const message = {
+    username: "Kapitan Tambay Sales",
+    avatar_url: logo || undefined,
+    // No email here: anyone in the Discord channel can read this.
+    embeds: [{
+      author: { name: title, icon_url: logo || undefined },
+      title: order.product_name,
+      url: orderUrl || undefined,
+      description: `## ${amount}\n${
+        orderUrl ? `[Check the receipt](${orderUrl})` : "Open the admin to check the receipt."
+      }`,
+      color: 0xf47721,
+      thumbnail: order.card_image_path
+        ? {
+          url: `${Deno.env.get("SUPABASE_URL")}/storage/v1/object/public/product-images/${
+            encodeURI(order.card_image_path)
+          }`,
+        }
+        : undefined,
+      fields: [
+        ["Paid with", order.payment_method],
+        ["Discord", order.discord_username],
+      ]
+        .filter(([, value]) => value)
+        .map(([name, value]) => ({ name, value, inline: true })),
+      footer: { text: order.order_reference },
+      timestamp: new Date().toISOString(),
+    }],
+    allowed_mentions: { parse: [] },
+  };
+
+  const button = orderUrl && {
+    type: 1,
+    components: [{ type: 2, style: 5, label: "Review order", url: orderUrl }],
+  };
+
+  const send = (url: string, body: unknown) =>
+    fetch(url, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(body),
+      signal: AbortSignal.timeout(10_000),
+    });
+
+  const request = (async () => {
+    try {
+      let response = button
+        ? await send(`${webhookUrl}?with_components=true`, { ...message, components: [button] })
+        : await send(webhookUrl, message);
+
+      // An alert without the button is better than no alert.
+      if (button && response.status === 400) response = await send(webhookUrl, message);
       if (!response.ok) console.error(`Order webhook returned HTTP ${response.status}.`);
-    })
-    // Only the error name: the message could contain the secret webhook URL.
-    .catch((error) => console.error("Order webhook failed:", error.name));
+    } catch (error) {
+      // Only the error name: the message could contain the secret webhook URL.
+      console.error("Order webhook failed:", (error as Error).name);
+    }
+  })();
 
   (globalThis as any).EdgeRuntime?.waitUntil(request);
 }

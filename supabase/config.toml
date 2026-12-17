@@ -422,6 +422,9 @@ verify_jwt = false
 [functions.order-status]
 verify_jwt = false
 
+[functions.discord-join]
+verify_jwt = false
+
 [functions.admin-orders]
 verify_jwt = false
 
