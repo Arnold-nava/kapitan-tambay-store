@@ -1,10 +1,12 @@
+import { Buffer } from "node:buffer";
+import process from "node:process";
+
 import { createClient } from "@supabase/supabase-js";
 import nodemailer from "nodemailer";
 
 import { getConfig } from "../config.js";
 import { sendAlert } from "./alerts.js";
 import { createDiscordApi } from "./discord-api.js";
-import { startDiscordBot } from "./discord-bot.js";
 import {
   buildNotice,
   buildOrderEmail,
@@ -14,7 +16,8 @@ import {
 } from "./messages.js";
 
 const POLL_INTERVAL = 10_000;
-const BATCH_SIZE = 10;
+// Small enough to finish within the time limit of the Supabase function.
+const BATCH_SIZE = 5;
 const MAX_ATTEMPTS = 5;
 const SIGNED_URL_SECONDS = 7 * 24 * 60 * 60;
 const STALE_LOCK_MS = 15 * 60 * 1000;
@@ -479,13 +482,8 @@ export async function processBatch(context, shouldStop = () => false) {
   }
 }
 
-/** Returns an async stop function that waits for the current batch. */
-export function startDeliveryWorker() {
-  if (process.env.DELIVERY_WORKER_ENABLED !== "true") {
-    console.log("Delivery worker is disabled.");
-    return async () => {};
-  }
-
+/** Returns { context }, or { missing } when settings are missing. */
+export function createDeliveryContext() {
   const config = getConfig();
   const missing = [
     "supabaseUrl",
@@ -495,13 +493,7 @@ export function startDeliveryWorker() {
     "emailFrom",
   ].filter((key) => !config[key]);
 
-  if (missing.length) {
-    console.error(
-      "Delivery worker not started. Missing configuration:",
-      missing.join(", ")
-    );
-    return async () => {};
-  }
+  if (missing.length) return { missing };
 
   const supabase = createClient(config.supabaseUrl, config.serviceKey, {
     auth: { autoRefreshToken: false, persistSession: false },
@@ -525,7 +517,30 @@ export function startDeliveryWorker() {
         })
       : null;
 
-  const context = { supabase, mailer, config, discord };
+  return { context: { supabase, mailer, config, discord } };
+}
+
+/**
+ * Returns an async stop function that waits for the current batch.
+ * The bot is passed in, so the Supabase function does not load discord.js.
+ */
+export function startDeliveryWorker(startDiscordBot) {
+  if (process.env.DELIVERY_WORKER_ENABLED !== "true") {
+    console.log("Delivery worker is disabled.");
+    return async () => {};
+  }
+
+  const { context, missing } = createDeliveryContext();
+
+  if (!context) {
+    console.error(
+      "Delivery worker not started. Missing configuration:",
+      missing.join(", ")
+    );
+    return async () => {};
+  }
+
+  const { supabase, mailer, config, discord } = context;
 
   let current = null;
   let stopped = false;

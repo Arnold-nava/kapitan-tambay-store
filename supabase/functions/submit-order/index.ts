@@ -206,20 +206,6 @@ Deno.serve(async (req: Request) => {
       qr_path: selectedMethod.qr_path || null,
     };
 
-    // Verify the product and price from the database.
-    const { data: product, error: productError } = await admin
-      .from("products")
-      .select("id, slug, name, price, discount_price, currency, is_active, card_image_path")
-      .eq("slug", productSlug)
-      .eq("is_active", true)
-      .maybeSingle();
-
-    if (productError) throw productError;
-
-    if (!product || product.price == null) {
-      return json({ error: "This product is unavailable." }, 404);
-    }
-
     // The browser makes the key before sending, so a retry after a lost
     // connection or a reload returns the first order.
     const orderKey = String(form.get("order_key") ?? "");
@@ -242,6 +228,37 @@ Deno.serve(async (req: Request) => {
           order_key: orderKey,
         });
       }
+    }
+
+    const { data: allowed, error: limitError } = await admin.rpc(
+      "allow_checkout",
+      {
+        // Set by Supabase's network. Unlike x-forwarded-for, it can't be faked.
+        p_ip: req.headers.get("cf-connecting-ip"),
+        p_email: email,
+      }
+    );
+
+    if (limitError) throw limitError;
+
+    if (!allowed) {
+      return json({
+        error: "We've received too many orders from you, so this one was not sent. If you already paid, keep your receipt and message us on Discord or Facebook. You don't need to pay again.",
+      }, 429);
+    }
+
+    // Verify the product and price from the database.
+    const { data: product, error: productError } = await admin
+      .from("products")
+      .select("id, slug, name, price, discount_price, currency, is_active, card_image_path")
+      .eq("slug", productSlug)
+      .eq("is_active", true)
+      .maybeSingle();
+
+    if (productError) throw productError;
+
+    if (!product || product.price == null) {
+      return json({ error: "This product is unavailable." }, 404);
     }
 
     // Only for a verified Discord account. Saying this for a typed email
