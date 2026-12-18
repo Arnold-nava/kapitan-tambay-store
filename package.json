@@ -14,9 +14,12 @@
     "dev:api": "npm run dev --workspace @kapitan-tambay/server",
     "build": "npm run build --workspace @kapitan-tambay/storefront && npm run build --workspace @kapitan-tambay/admin",
     "build:web": "npm run build --workspace @kapitan-tambay/storefront",
-    "build:admin": "npm run build --workspace @kapitan-tambay/admin"
+    "build:admin": "npm run build --workspace @kapitan-tambay/admin",
+    "test": "npm test --workspace @kapitan-tambay/server && npm run test:db",
+    "test:db": "node --test supabase/tests/*.test.js"
   },
   "devDependencies": {
+    "@electric-sql/pglite": "^0.6.3",
     "concurrently": "^9.1.2",
     "vite": "^8.4.4"
   },

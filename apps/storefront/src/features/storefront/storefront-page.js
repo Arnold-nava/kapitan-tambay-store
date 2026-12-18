@@ -188,9 +188,9 @@ function renderDiscordConnectionState() {
         navDisconnectButton.hidden = false;
       }
     } else {
-      navDiscordLabel.textContent = "Connect Discord";
+      navDiscordLabel.textContent = "Join Discord";
       navDiscordButton.classList.remove("is-connected");
-      navDiscordButton.title = "Connect your Discord account";
+      navDiscordButton.title = "Connect Discord to join our server automatically";
 
       if (navDisconnectButton) {
         navDisconnectButton.hidden = true;

@@ -40,9 +40,10 @@ export function getConfig() {
       "discord.com",
     ]),
     discordWelcomeChannelId: process.env.DISCORD_WELCOME_CHANNEL_ID || null,
-    alertWebhookUrl: httpsUrl("DISCORD_ALERT_WEBHOOK_URL", [
-      "discord.com",
-      "discordapp.com",
-    ]),
+    // Falls back to the sales channel. Delivery alerts carry no customer details.
+    alertWebhookUrl:
+      httpsUrl("DISCORD_ALERT_WEBHOOK_URL", ["discord.com", "discordapp.com"]) ||
+      httpsUrl("DISCORD_ORDER_WEBHOOK_URL", ["discord.com", "discordapp.com"]),
+    adminUrl: httpsUrl("ADMIN_URL"),
   };
 }

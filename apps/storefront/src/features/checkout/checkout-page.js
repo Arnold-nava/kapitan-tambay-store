@@ -220,7 +220,7 @@ function renderPage() {
                     <div class="kt-discord-copy">
                       <strong>Discord account</strong>
                       <p id="discord-status">
-                        Optional. Connecting adds you to our Discord server. Your product role follows after approval.
+                        Optional. You'll join our Discord server automatically, no invite needed. Your product role is added after we approve your payment.
                       </p>
                     </div>
                   </div>
@@ -774,12 +774,12 @@ function renderDiscordState() {
       id="discord-button"
       class="kt-discord-button"
     >
-      ${discordLogo()} Connect Discord
+      ${discordLogo()} Connect &amp; join Discord
     </button>
   `;
 
   status.textContent =
-    "Optional. Connecting adds you to our Discord server. Your product role follows after approval.";
+    "Optional. You'll join our Discord server automatically, no invite needed. Your product role is added after we approve your payment.";
 
   status.classList.remove("is-connected");
 }
