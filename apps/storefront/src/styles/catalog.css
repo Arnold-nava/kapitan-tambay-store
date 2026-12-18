@@ -129,6 +129,19 @@
   font-size: 13px;
 }
 
+.product-card-actions {
+  display: flex;
+  gap: 8px;
+}
+
+/* Sits above the card-wide details link so it gets its own clicks. */
+.product-card-samples {
+  position: relative;
+  z-index: 1;
+  min-height: 42px;
+  font-size: 13px;
+}
+
 .product-card-link {
   min-height: 42px;
   font-size: 13px;
