@@ -68,32 +68,41 @@ Deno.serve(async (req: Request) => {
     }
 
     if (req.method === "GET") {
-      const { data: orders, error } = await admin
-        .from("orders")
-        .select(`
-          id,
-          order_reference,
-          product_name_snapshot,
-          product_slug_snapshot,
-          amount_due,
-          currency,
-          status,
-          created_at,
-          discord_username,
-          customer:customers(email),
-          payment:payments(
+      // Orders waiting for review always show, however old they are.
+      const list = (waiting: boolean) => {
+        const query = admin.from("orders").select(`
             id,
-            method,
-            payment_reference,
-            receipt_storage_path,
+            order_reference,
+            product_name_snapshot,
+            product_slug_snapshot,
+            amount_due,
+            currency,
             status,
-            submitted_at
-          )
-        `)
-        .order("created_at", { ascending: false })
-        .limit(100);
+            created_at,
+            discord_username,
+            customer:customers(email),
+            payment:payments(
+              id,
+              method,
+              payment_reference,
+              receipt_storage_path,
+              status,
+              submitted_at
+            )
+          `);
+        return (waiting ? query.eq("status", "pending_review") : query)
+          .order("created_at", { ascending: false })
+          .limit(waiting ? 500 : 100);
+      };
 
-      if (error) throw error;
+      const [waiting, recent] = await Promise.all([list(true), list(false)]);
+      if (waiting.error) throw waiting.error;
+      if (recent.error) throw recent.error;
+
+      const seen = new Set();
+      const orders = [...(waiting.data ?? []), ...(recent.data ?? [])]
+        .filter((order: any) => !seen.has(order.id) && seen.add(order.id))
+        .sort((a: any, b: any) => b.created_at.localeCompare(a.created_at));
 
       const result = await Promise.all(
         (orders ?? []).map(async (order: any) => {

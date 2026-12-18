@@ -342,6 +342,30 @@ async function deliverNotice(context, delivery, channel, kind) {
   return sendDiscordMessage(context, delivery, notice.dm);
 }
 
+const CHANNEL_NAMES = { email: "Email", discord: "Discord message" };
+
+/**
+ * Tells the owner that a customer did not get something. Only the order
+ * reference: error text can contain the customer's email address.
+ */
+async function alertFailure({ supabase, config }, delivery) {
+  const { data } = await supabase
+    .from("orders")
+    .select("order_reference")
+    .eq("id", delivery.order_id)
+    .maybeSingle();
+
+  const [type, notice] = delivery.channel.split(/_(.+)/);
+  const what = `${CHANNEL_NAMES[type] || type}${notice ? ` (${notice.replaceAll("_", " ")})` : " with the product"}`;
+
+  await sendAlert(
+    config.alertWebhookUrl,
+    `Delivery failed: ${what} for ${data?.order_reference || "an order"}. ` +
+      `The customer has not received it. Open Insights in admin to check it and send it again` +
+      (config.adminUrl ? `: ${config.adminUrl}` : ".")
+  );
+}
+
 async function markFailed({ supabase, config }, delivery, error) {
   // Email attempts may already be reserved as MAX_ATTEMPTS, so re-read.
   const { data: current, error: readError } = await supabase
@@ -372,12 +396,7 @@ async function markFailed({ supabase, config }, delivery, error) {
     error?.message || error
   );
 
-  if (final) {
-    await sendAlert(
-      config.alertWebhookUrl,
-      `Delivery ${delivery.id} (${delivery.channel}) failed and needs manual review: ${error?.message || error}`
-    );
-  }
+  if (final) await alertFailure({ supabase, config }, delivery);
 }
 
 export async function processDelivery(context, delivery) {
@@ -440,7 +459,7 @@ export async function processDelivery(context, delivery) {
 async function failAbandonedDeliveries({ supabase, config }) {
   const { data, error } = await supabase
     .from("deliveries")
-    .select("id, channel, last_error")
+    .select("id, order_id, channel, last_error")
     .eq("status", "processing")
     .gte("attempt_count", MAX_ATTEMPTS)
     .lt("locked_at", new Date(Date.now() - STALE_LOCK_MS).toISOString());
@@ -458,10 +477,7 @@ async function failAbandonedDeliveries({ supabase, config }) {
       last_error: reason,
     });
 
-    await sendAlert(
-      config.alertWebhookUrl,
-      `Delivery ${delivery.id} (${delivery.channel}) was interrupted: ${reason}`
-    );
+    await alertFailure({ supabase, config }, delivery);
   }
 }
 

@@ -328,3 +328,26 @@ test("the order confirmation does not show an old review note", async () => {
   assert.equal(delivery.status, "sent");
   assert.ok(!emails[0].html.includes("Reason"));
 });
+
+test("a final failure alerts the owner without customer details", async () => {
+  const posted = [];
+  globalThis.fetch = async (url, init) => {
+    posted.push(JSON.parse(init.body).content);
+    return new Response("", { status: 204 });
+  };
+  context.config.alertWebhookUrl = "https://discord.com/api/webhooks/x";
+  context.config.adminUrl = "https://admin.shop.ph";
+  delivery.channel = "email";
+  delivery.attempt_count = 5;
+  context.mailer.sendMail = async () => {
+    throw Object.assign(new Error("550 buyer@example.com: no such user"), { responseCode: 550 });
+  };
+
+  await run();
+
+  assert.equal(delivery.status, "failed");
+  assert.equal(posted.length, 1);
+  assert.match(posted[0], /Email with the product for KT-20261217-AAAAAAAA/);
+  assert.match(posted[0], /https:\/\/admin\.shop\.ph/);
+  assert.doesNotMatch(posted[0], /buyer@example\.com/);
+});

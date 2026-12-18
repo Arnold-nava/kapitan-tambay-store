@@ -243,8 +243,8 @@ async function showHistory() {
   if (!(await getDiscordSession())) {
     history.innerHTML = `
       <h2>Order history</h2>
-      <p>Connect the Discord account you used at checkout to see all your orders and references. Connecting also adds you to our Discord server.</p>
-      <button class="kt-order-discord" type="button" data-connect>Continue with Discord</button>`;
+      <p>Connect the Discord account you used at checkout to see all your orders and references. You'll also join our Discord server automatically.</p>
+      <button class="kt-order-discord" type="button" data-connect>Connect &amp; join Discord</button>`;
     return;
   }
 

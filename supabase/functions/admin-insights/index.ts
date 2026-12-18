@@ -59,7 +59,7 @@ Deno.serve(async (req: Request) => {
       });
 
       if (error) {
-        if (/not found|already queued/.test(error.message ?? "")) {
+        if (/not found|already queued|out of date/.test(error.message ?? "")) {
           return json({ error: error.message }, 409);
         }
         throw error;
