@@ -16,18 +16,20 @@ dotenv.config({
 const [
   { default: app },
   { startDeliveryWorker },
+  { startDiscordBot },
   { sendAlert },
   { getConfig },
 ] = await Promise.all([
   import("./app.js"),
   import("./services/delivery-worker.js"),
+  import("./services/discord-bot.js"),
   import("./services/alerts.js"),
   import("./config.js"),
 ]);
 
 const port = Number(process.env.PORT || 3900);
 
-const stopDeliveryWorker = startDeliveryWorker();
+const stopDeliveryWorker = startDeliveryWorker(startDiscordBot);
 
 const server = app.listen(port, () => {
   console.log(`KAPITAN TAMBAY API listening on port ${port}`);
