@@ -488,12 +488,23 @@ function renderProducts() {
                 : ""}
             </div>
 
-            <a class="btn btn-primary product-card-link"
-              href="${escapeHTML(href)}"
-              data-product-slug="${escapeHTML(product.slug)}"
-              aria-label="View details: ${escapeHTML(product.name)}">
-              View details
-            </a>
+            <div class="product-card-actions">
+              ${samples.some(sample => sample.product_id === product.id)
+                ? `<button class="btn btn-secondary product-card-samples"
+                    type="button"
+                    data-sample-filter="${escapeHTML(product.id)}"
+                    aria-label="Watch samples: ${escapeHTML(product.name)}">
+                    ▶ Samples
+                  </button>`
+                : ""}
+
+              <a class="btn btn-primary product-card-link"
+                href="${escapeHTML(href)}"
+                data-product-slug="${escapeHTML(product.slug)}"
+                aria-label="View details: ${escapeHTML(product.name)}">
+                View details
+              </a>
+            </div>
           </div>
         </div>
       </article>
@@ -1343,6 +1354,14 @@ $("#nav-discord-connect")?.addEventListener("click", event => {
 // PRODUCT BUTTONS
 
 productGrid?.addEventListener("click", event => {
+  const samplesButton = event.target.closest(".product-card-samples");
+
+  if (samplesButton) {
+    applySampleFilter(samplesButton.dataset.sampleFilter);
+    $("#samples")?.scrollIntoView({ behavior: "smooth" });
+    return;
+  }
+
   const link = event.target.closest(".product-card-link");
 
   // Leave "open in new tab" clicks to the browser.
@@ -1363,12 +1382,6 @@ $("#sample-filter-tabs")?.addEventListener("click", event => {
   if (button) applySampleFilter(button.dataset.sampleFilter);
 });
 
-$$(".sample-button").forEach(button => {
-  button.addEventListener("click", () => {
-    applySampleFilter(button.dataset.filter);
-    $("#samples")?.scrollIntoView({ behavior: "smooth" });
-  });
-});
 
 function scrollSamples(direction) {
   if (!sampleTrack) return;
