@@ -34,6 +34,10 @@ In a private channel, open **Edit Channel > Integrations > Webhooks**, create a 
 supabase secrets set ADMIN_URL=https://YOUR-ADMIN-SITE STORE_URL=https://YOUR-STORE-SITE
 ```
 
+### Public sales log on Discord
+
+Each approved payment can post the product, price and time to a channel customers can read. It never includes the buyer or the order reference. Create a webhook in that channel and save its URL in the Supabase secrets as `DISCORD_SALES_WEBHOOK_URL`. Do not reuse the order alert webhook, which belongs in a private channel. Leave it unset to turn the log off.
+
 Then deploy the storefront and admin sites.
 
 ## 2. Discord bot
