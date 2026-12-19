@@ -473,6 +473,10 @@ function renderProducts() {
           ${product.is_featured
             ? `<span class="product-card-featured">Featured</span>`
             : ""}
+
+          ${product.discount_label
+            ? `<span class="product-card-discount">${escapeHTML(product.discount_label)}</span>`
+            : ""}
         </div>
 
         <div class="product-card-body">

@@ -77,6 +77,21 @@
   font-weight: 700;
 }
 
+.product-card-discount {
+  position: absolute;
+  bottom: 10px;
+  left: 10px;
+  /* Leaves room for the Featured badge on the right. */
+  max-width: calc(100% - 110px);
+  padding: 4px 9px;
+  border-radius: 6px;
+  background: #c62828;
+  color: #fff;
+  font-size: 12px;
+  font-weight: 700;
+  overflow-wrap: anywhere;
+}
+
 .product-card-body {
   display: flex;
   flex: 1;
