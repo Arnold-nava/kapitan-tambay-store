@@ -1,5 +1,6 @@
 
 import { createClient } from "npm:@supabase/supabase-js@2.95.0";
+import { notifySale } from "../_shared/notify.ts";
 
 const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
@@ -196,6 +197,26 @@ Deno.serve(async (req: Request) => {
       }
 
       throw error;
+    }
+
+    if (action === "verified") {
+      const { data: sale, error: saleError } = await admin
+        .from("orders")
+        .select("product_name_snapshot, amount_due, currency, product:products(card_image_path)")
+        .eq("id", orderId)
+        .single();
+
+      // The payment is already approved, so a missing log message must not fail it.
+      if (saleError) {
+        console.error("Sales log lookup failed:", saleError.message);
+      } else {
+        notifySale({
+          product_name: sale.product_name_snapshot,
+          amount: sale.amount_due,
+          currency: sale.currency,
+          card_image_path: (sale.product as any)?.card_image_path,
+        });
+      }
     }
 
     return json(data);
