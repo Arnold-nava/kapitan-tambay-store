@@ -399,3 +399,9 @@
 .payment-method-editor input[type="file"]::file-selector-button:hover {
   background: rgba(244, 119, 33, .23);
 }
+
+/* The announcement editor sits on the page, not in a popup. */
+.announcement-editor {
+  max-width: 720px;
+  max-height: none;
+}

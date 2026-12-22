@@ -21,6 +21,9 @@ create table orders (id uuid primary key default gen_random_uuid(), customer_id 
 create table payments (id uuid primary key default gen_random_uuid(), order_id uuid references orders, method text, status text default 'pending', reviewer_user_id uuid, reviewed_at timestamptz, reviewer_note text, receipt_storage_path text, payment_reference text, submitted_at timestamptz default now());
 create table deliveries (id uuid primary key default gen_random_uuid(), order_id uuid references orders, channel text, status text default 'pending', recipient text, attempt_count int default 0, provider_message_id text, sent_at timestamptz, last_error text, created_at timestamptz default now(), updated_at timestamptz default now(), unique (order_id, channel), constraint deliveries_channel_check check (channel in ('email', 'discord')));
 create table order_logs (id uuid primary key default gen_random_uuid(), order_id uuid, actor_user_id uuid, actor_type text default 'system', action text, details jsonb default '{}', created_at timestamptz default now());
+create table site_settings (key text primary key, value jsonb default '{}', updated_at timestamptz default now());
+alter table site_settings enable row level security;
+grant select on site_settings to anon, authenticated;
 `;
 
 let db;
@@ -165,4 +168,15 @@ test("customers and the public cannot run the store's database functions", async
     const [{ ok }] = await q(`select has_table_privilege('${role}', 'public.deliveries_due', 'select') as ok`);
     assert.equal(ok, false, `${role} can read deliveries_due`);
   }
+});
+
+test("the public can read the announcement and no other setting", async () => {
+  await q(`insert into site_settings (key, value) values
+    ('announcement', '{"title": "News"}'), ('private_setting', '{"secret": true}')`);
+
+  await db.exec("set role anon");
+  const rows = await q("select key from site_settings order by key");
+  await db.exec("reset role");
+
+  assert.deepEqual(rows.map(row => row.key), ["announcement"]);
 });
