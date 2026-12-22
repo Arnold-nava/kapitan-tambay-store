@@ -4,6 +4,7 @@ import "../../styles/catalog.css";
 import { createClient } from "@supabase/supabase-js";
 import { toast } from "../../toast.js";
 import { connectDiscord, joinServerAfterConnect } from "../discord/connect.js";
+import { showAnnouncement } from "./announcement.js";
 
 const $ = (selector, root = document) => root.querySelector(selector);
 const $$ = (selector, root = document) => [...root.querySelectorAll(selector)];
@@ -1479,3 +1480,8 @@ initializeDiscordAuth()
   .finally(() => {
     loadStorefront();
   });
+
+// Separate from the catalog: a missing announcement must never break the shop.
+api("site_settings?select=value&key=eq.announcement")
+  .then(rows => showAnnouncement(rows?.[0]?.value))
+  .catch(error => console.error("Announcement failed:", error));

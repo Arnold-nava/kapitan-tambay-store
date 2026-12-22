@@ -44,6 +44,12 @@ export function renderSidebar(user) {
           <span class="sidebar-link-indicator"></span>
         </button>
 
+        <button class="sidebar-link" type="button" data-page="announcement">
+          <span class="sidebar-icon">✦</span>
+          <span class="sidebar-link-text">Announcement</span>
+          <span class="sidebar-link-indicator"></span>
+        </button>
+
         <button class="sidebar-link" type="button" data-page="deliveries">
           <span class="sidebar-icon">✉</span>
           <span class="sidebar-link-text">Deliveries</span>

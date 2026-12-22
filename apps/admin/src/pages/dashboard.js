@@ -6,6 +6,7 @@ import { renderOrderTable } from "../components/order-table.js";
 import { renderReviewModal } from "../components/review-modal.js";
 import { renderProductsPage } from "./products.js";
 import { renderPaymentMethodsPage } from "./payment-methods.js";
+import { renderAnnouncementPage } from "./announcement.js";
 import { keepFresh } from "../services/live.js";
 import { rowsSkeleton, toast } from "../components/feedback.js";
 import { INSIGHT_PAGES, renderInsightsPage } from "./insights.js";
@@ -177,6 +178,10 @@ export async function renderDashboard(app, user) {
             <div id="payment-methods-page-content"></div>
           </section>
 
+          <section id="announcement-page" class="admin-page" hidden>
+            <div id="announcement-page-content"></div>
+          </section>
+
           ${INSIGHT_PAGES.map((page) => `
             <section id="${page}-page" class="admin-page" hidden></section>
           `).join("")}
@@ -194,6 +199,7 @@ export async function renderDashboard(app, user) {
   const refreshOrdersPage = app.querySelector("#refresh-orders-page");
   const productsContainer = app.querySelector("#products-page-content");
     const paymentMethodsContainer = app.querySelector("#payment-methods-page-content");
+  const announcementContainer = app.querySelector("#announcement-page-content");
 
   let orders = [];
   let loading = null;
@@ -403,6 +409,7 @@ export async function renderDashboard(app, user) {
     "orders",
     "products",
     "payment-methods",
+    "announcement",
     ...INSIGHT_PAGES,
   ];
   if (!validPages.includes(page)) return;
@@ -449,6 +456,19 @@ export async function renderDashboard(app, user) {
       paymentMethodsContainer.innerHTML = `
         <div class="dashboard-error">
           <strong>Payment methods manager could not load.</strong>
+          <p>${escapeHTML(error.message || "Please try again.")}</p>
+        </div>
+      `;
+    }
+  }
+
+  if (page === "announcement") {
+    try {
+      await renderAnnouncementPage(announcementContainer);
+    } catch (error) {
+      announcementContainer.innerHTML = `
+        <div class="dashboard-error">
+          <strong>Announcement could not load.</strong>
           <p>${escapeHTML(error.message || "Please try again.")}</p>
         </div>
       `;

@@ -15,7 +15,8 @@
     "build": "npm run build --workspace @kapitan-tambay/storefront && npm run build --workspace @kapitan-tambay/admin",
     "build:web": "npm run build --workspace @kapitan-tambay/storefront",
     "build:admin": "npm run build --workspace @kapitan-tambay/admin",
-    "test": "npm test --workspace @kapitan-tambay/server && npm run test:db",
+    "test": "npm test --workspace @kapitan-tambay/server && npm run test:db && npm run test:web",
+    "test:web": "node --test apps/storefront/test/*.test.js",
     "test:db": "node --test supabase/tests/*.test.js"
   },
   "devDependencies": {
