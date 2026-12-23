@@ -49,12 +49,12 @@ export function formatMessage(text = "") {
 export const safeLink = (url = "") =>
   /^(https?:\/\/|\/|#)/i.test(url.trim()) ? url.trim() : "";
 
-/** Opens the announcement once per version; closing it hides it until the next one. */
+/** Opens the announcement on every new open of the store. Once closed, it stays closed in that tab. */
 export function showAnnouncement(value) {
   if (!value?.enabled || !value.title || !value.published_at) return;
 
   try {
-    if (localStorage.getItem(SEEN_KEY) === value.published_at) return;
+    if (sessionStorage.getItem(SEEN_KEY) === value.published_at) return;
   } catch {
     // Storage blocked: show it, the customer can still close it.
   }
@@ -97,9 +97,9 @@ export function showAnnouncement(value) {
 
   dialog.addEventListener("close", () => {
     try {
-      localStorage.setItem(SEEN_KEY, value.published_at);
+      sessionStorage.setItem(SEEN_KEY, value.published_at);
     } catch {
-      // Nothing to do: it shows again next visit.
+      // Nothing to do: it shows again on the next page load.
     }
     dialog.remove();
   });

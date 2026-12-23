@@ -109,7 +109,7 @@ export async function renderAnnouncementPage(container) {
           <p class="dashboard-eyebrow">STOREFRONT</p>
           <h1>Announcement<span class="heading-period">.</span></h1>
           <p class="dashboard-subtitle">
-            A popup for updates and news. Each visitor sees it once.
+            A popup for updates and news. It shows every time someone opens the store.
           </p>
         </div>
       </header>
