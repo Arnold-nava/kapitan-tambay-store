@@ -546,43 +546,6 @@ p {
   font-size: 11px;
 }
 
-/* WORKFLOW STRIP */
-
-.workflow-strip {
-  overflow: hidden;
-  border-block: 1px solid var(--line);
-  background: rgba(15, 26, 43, .82);
-}
-
-.workflow-inner {
-  display: flex;
-  min-height: 65px;
-  align-items: center;
-  justify-content: space-between;
-  gap: 18px;
-  white-space: nowrap;
-}
-
-.workflow-inner b {
-  color: #c2cede;
-  font-size: 11px;
-  font-weight: 800;
-  letter-spacing: 1.3px;
-}
-
-.workflow-inner i {
-  color: var(--orange);
-  font-size: 16px;
-  font-style: normal;
-}
-
-.workflow-label {
-  color: var(--muted-2);
-  font-size: 11px;
-  font-weight: 800;
-  letter-spacing: 1.3px;
-}
-
 /* PRODUCT GRID */
 
 .gpu-chip {
@@ -820,23 +783,6 @@ p {
   object-fit: cover;
 }
 
-.sample-fallback {
-  position: absolute;
-  inset: 0;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  justify-content: center;
-  gap: 9px;
-  padding: 16px;
-  background: radial-gradient(circle at 50% 40%, #263d5d, #0b1422 75%);
-  text-align: center;
-}
-
-.sample-fallback.is-hidden {
-  display: none;
-}
-
 .sample-play {
   display: grid;
   width: 43px;
@@ -846,16 +792,6 @@ p {
   border-radius: 50%;
   background: rgba(255, 255, 255, .08);
   color: var(--orange-light);
-}
-
-.sample-fallback b {
-  color: #fff;
-  font-size: 11px;
-}
-
-.sample-fallback small {
-  color: var(--muted);
-  font-size: 11px;
 }
 
 .sample-version {
@@ -1907,22 +1843,6 @@ p {
   .hero-preview {
     width: min(100%, 370px);
     justify-self: center;
-  }
-
-  .workflow-inner {
-    width: max-content;
-    min-height: 56px;
-    justify-content: flex-start;
-    gap: 16px;
-    padding-inline: 18px;
-  }
-
-  .workflow-inner b {
-    font-size: 11px;
-  }
-
-  .workflow-label {
-    font-size: 11px;
   }
 
   .section-heading {
