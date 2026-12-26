@@ -523,25 +523,27 @@ function renderSampleCard(sample, product) {
   const video = sample.video_url ||
     publicFile("product-samples", sample.video_storage_path);
 
-  const thumbnail = publicFile("product-samples", sample.thumbnail_path);
+  // A path starting with / is a file of the site itself.
+  const thumbnail = sample.thumbnail_path?.startsWith("/")
+    ? sample.thumbnail_path
+    : publicFile("product-samples", sample.thumbnail_path);
 
   return `
     <article class="sample-card" data-version="${sample.product_id}">
       <div class="sample-frame">
         <video
-          controls
           playsinline
-          preload="metadata"
+          preload="${thumbnail ? "none" : "metadata"}"
           ${thumbnail ? `poster="${escapeHTML(thumbnail)}"` : ""}
         >
           <source src="${escapeHTML(video)}">
         </video>
 
-        <div class="sample-fallback">
-          <span class="sample-play">▶</span>
-          <b>${escapeHTML(sample.title)}</b>
-          <small>Video preview</small>
-        </div>
+        <button class="sample-start" type="button"
+          aria-label="Play ${escapeHTML(sample.title)}">
+          <span class="sample-play" aria-hidden="true">▶</span>
+          <small class="sample-error" hidden>This video could not load.</small>
+        </button>
 
         <span class="sample-version">
           ${escapeHTML(product?.version_label || "SKILL")}
@@ -550,7 +552,7 @@ function renderSampleCard(sample, product) {
 
       <div class="sample-caption">
         <b>${escapeHTML(sample.title)}</b>
-        <span>${escapeHTML(product?.name || "")}</span>
+        <span>${escapeHTML(sample.description || product?.name || "")}</span>
       </div>
     </article>
   `;
@@ -562,25 +564,30 @@ function bindSampleVideos(root = document) {
     video.dataset.bound = "true";
 
     const card = video.closest(".sample-card");
-    const fallback = $(".sample-fallback", card);
+    const start = $(".sample-start", card);
 
-    video.addEventListener("loadeddata", () => {
-      fallback?.classList.add("is-hidden");
+    start.addEventListener("click", () => {
+      video.play().catch(() => {});
     });
 
-    video.addEventListener("error", () => {
-      fallback?.classList.remove("is-hidden");
+    // Errors of a <source> do not bubble, so listen on the element itself.
+    $("source", video).addEventListener("error", () => {
+      start.hidden = false;
+      $(".sample-error", start).hidden = false;
+    });
+
+    video.addEventListener("ended", () => {
+      video.controls = false;
+      start.hidden = false;
     });
 
     video.addEventListener("play", () => {
+      start.hidden = true;
+      video.controls = true;
       $$(".sample-card video").forEach(other => {
         if (other !== video) other.pause();
       });
     });
-
-    if (video.readyState >= 2) {
-      fallback?.classList.add("is-hidden");
-    }
   });
 }
 
