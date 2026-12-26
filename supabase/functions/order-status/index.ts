@@ -1,5 +1,6 @@
 import { createClient } from "npm:@supabase/supabase-js@2.95.0";
 import { getDiscordId } from "../_shared/discord.ts";
+import { downloadPath } from "../_shared/downloads.ts";
 import { corsHeaders, json } from "../_shared/http.ts";
 import { notifyReceipt } from "../_shared/notify.ts";
 
@@ -88,7 +89,7 @@ async function findOrder(
       discord_user_id,
       discord_username,
       customer:customers(email),
-      product:products(zip_storage_path, card_image_path),
+      product:products(id, zip_storage_path, card_image_path),
       payment:payments(status, reviewer_note),
       deliveries(channel, status, sent_at, last_error)
     `)
@@ -112,12 +113,13 @@ async function describeOrder(admin: any, order: any) {
   const product = first(order.product);
   const status = publicStatus(order);
 
+  const zipPath = downloadPath(order.created_at, product);
   let downloadUrl: string | null = null;
 
-  if (order.status === "approved" && product?.zip_storage_path) {
+  if (order.status === "approved" && zipPath) {
     const { data, error } = await admin.storage
       .from("product-files")
-      .createSignedUrl(product.zip_storage_path, DOWNLOAD_SECONDS, {
+      .createSignedUrl(zipPath, DOWNLOAD_SECONDS, {
         download: zipFileName(order.product_name_snapshot),
       });
 
