@@ -1,6 +1,7 @@
 import "../../styles/storefront.css";
 import "../../styles/checkout.css";
 import { createClient } from "@supabase/supabase-js";
+import { smallImage } from "../../small-image.js";
 import { toast } from "../../toast.js";
 import { connectDiscord, joinServerAfterConnect } from "../discord/connect.js";
 import { loadOpenOrders, orderUrl } from "../order/order-api.js";
@@ -131,7 +132,7 @@ function renderFatal(title, message) {
 }
 
 function renderPage() {
-  const image = publicFile("product-images", product.card_image_path);
+  const image = smallImage(publicFile("product-images", product.card_image_path));
   const finalPrice = product.discount_price ?? product.price;
 
   const hasDiscount =

@@ -2,6 +2,7 @@
 import "../../styles/storefront.css";
 import "../../styles/catalog.css";
 import { createClient } from "@supabase/supabase-js";
+import { smallImage } from "../../small-image.js";
 import { toast } from "../../toast.js";
 import { connectDiscord, joinServerAfterConnect } from "../discord/connect.js";
 import { showAnnouncement } from "./announcement.js";
@@ -458,7 +459,7 @@ function renderProducts() {
   }
 
   productGrid.innerHTML = products.map(product => {
-    const image = publicFile("product-images", product.card_image_path);
+    const image = smallImage(publicFile("product-images", product.card_image_path));
     const href = `#product/${encodeURIComponent(product.slug)}`;
     const discounted = product.discount_price != null;
 
@@ -926,7 +927,7 @@ function renderProductDetails(product) {
 
   currentProduct = product;
 
-  const image = publicFile("product-images", product.card_image_path);
+  const image = smallImage(publicFile("product-images", product.card_image_path));
   const features = Array.isArray(product.features) ? product.features : [];
   const requirements = Array.isArray(product.requirements) ? product.requirements : [];
   const instructions = Array.isArray(product.instructions) ? product.instructions : [];
